@@ -22,7 +22,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	log.Printf("Go Quick HTTP server listening at %s", server.URL)
+	log.Printf("Go Quick HTTP server listening at %s (database: %s)", server.URL, server.DatabasePath)
 
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)

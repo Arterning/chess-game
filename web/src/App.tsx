@@ -1,97 +1,61 @@
-import { useCallback, useEffect, useState } from "react"
 import type { ReactNode } from "react"
-import { Activity, ArrowDown, Check, Laptop, LoaderCircle, Monitor, RefreshCw, Server } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Navigate, NavLink, Outlet, Route, Routes } from "react-router"
+import { Home, Moon, Settings2, Sun, Zap } from "lucide-react"
+import { useTheme } from "@/components/theme-provider"
+import { HomePage } from "@/pages/home-page"
+import { SettingsPage } from "@/pages/settings-page"
 
-type Health = {
-  name: string
-  status: string
-  timestamp: string
-}
-
-export function App() {
-  const [health, setHealth] = useState<Health | null>(null)
-  const [error, setError] = useState("")
-  const [loading, setLoading] = useState(false)
-
-  const refresh = useCallback(async () => {
-    setLoading(true)
-    setError("")
-    try {
-      const apiBase = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "")
-      const response = await fetch(`${apiBase}/api/health`)
-      if (!response.ok) throw new Error(`HTTP ${response.status}`)
-      setHealth((await response.json()) as Health)
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not reach the Go API")
-      setHealth(null)
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    void refresh()
-  }, [refresh])
-
+export default function App() {
   return (
-    <main className="min-h-svh bg-[#f5f6f2] px-5 py-10 text-[#34392f] sm:px-8">
-      <div className="mx-auto max-w-4xl">
-        <header className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#829071]">Go Quick</p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight">Go + HTTP + Wails starter</h1>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-[#777d70]">
-              A small, reusable foundation for building one frontend against a Go HTTP API, then running it in a browser or a native desktop window.
-            </p>
-          </div>
-          <Button variant="outline" onClick={() => void refresh()} disabled={loading} className="gap-2 rounded-xl border-[#dfe3d8] bg-white">
-            {loading ? <LoaderCircle className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
-            Check API
-          </Button>
-        </header>
-
-        <section className="mt-8 rounded-2xl border border-[#e2e5dc] bg-white p-5 shadow-sm sm:p-6">
-          <div className="flex items-center gap-3">
-            <div className={`grid size-10 place-items-center rounded-xl ${health ? "bg-[#e8eee2] text-[#647a54]" : error ? "bg-[#fff0eb] text-[#a66550]" : "bg-[#f0f1ed] text-[#858a7f]"}`}>
-              {health ? <Check size={19} /> : <Activity size={19} />}
-            </div>
-            <div>
-              <h2 className="font-semibold">HTTP API status</h2>
-              <p className="text-sm text-[#81867a]">{loading ? "Connecting…" : health ? "Connected" : error ? "Not connected" : "Waiting for the first check"}</p>
-            </div>
-          </div>
-          {health && <div className="mt-5 grid gap-3 border-t border-[#eef0ea] pt-4 text-sm sm:grid-cols-3"><Info label="Service" value={health.name} /><Info label="Status" value={health.status} /><Info label="Checked at" value={new Date(health.timestamp).toLocaleTimeString()} /></div>}
-          {error && <p role="alert" className="mt-4 rounded-xl bg-[#fff5f1] px-3 py-2 text-sm text-[#9b5748]">{error}. Start the Go server with <code>go run ./cmd/server</code>.</p>}
-        </section>
-
-        <section className="mt-5 rounded-2xl border border-[#e2e5dc] bg-white p-5 sm:p-6">
-          <h2 className="font-semibold">One API, two runtimes</h2>
-          <p className="mt-1 text-sm text-[#81867a]">The browser UI and desktop webview both call the same HTTP endpoints.</p>
-          <div className="mt-5 grid items-center gap-3 sm:grid-cols-[1fr_auto_1fr_auto_1fr]">
-            <Runtime icon={<Monitor size={18} />} title="React + Vite" detail="Shared frontend" />
-            <ArrowDown className="mx-auto rotate-[-90deg] text-[#a5aa9c]" size={18} />
-            <Runtime icon={<Server size={18} />} title="Go HTTP API" detail="Shared application layer" />
-            <ArrowDown className="mx-auto rotate-[-90deg] text-[#a5aa9c]" size={18} />
-            <div className="grid gap-2">
-              <Runtime icon={<Laptop size={18} />} title="Wails desktop" detail="Local server, embedded UI" />
-              <Runtime icon={<Monitor size={18} />} title="Browser / B-S" detail="Separately hosted UI" />
-            </div>
-          </div>
-        </section>
-
-        <p className="mt-5 text-center text-xs text-[#9a9e94]">Demo endpoint: <code>GET /api/health</code> · no domain logic included</p>
-      </div>
-    </main>
+    <Routes>
+      <Route element={<AppShell />}>
+        <Route index element={<HomePage />} />
+        <Route path="settings" element={<SettingsPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
+    </Routes>
   )
 }
 
-function Info({ label, value }: { label: string; value: string }) {
-  return <div><p className="text-xs text-[#9a9e94]">{label}</p><p className="mt-1 font-mono text-xs text-[#555b4e]">{value}</p></div>
+function AppShell() {
+  const { theme, setTheme } = useTheme()
+  const dark = theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches)
+
+  return (
+    <div className="min-h-svh bg-background text-foreground">
+      <header className="border-b border-border bg-card">
+        <div className="mx-auto flex h-16 max-w-6xl items-center gap-7 px-5 sm:px-8">
+          <NavLink to="/" className="flex items-center gap-2 font-semibold tracking-tight">
+            <span className="grid size-8 place-items-center rounded-xl bg-primary text-primary-foreground"><Zap size={17} /></span>
+            Go Quick
+          </NavLink>
+          <nav className="flex h-full items-center gap-1">
+            <NavItem to="/" icon={<Home size={15} />} label="首页" end />
+            <NavItem to="/settings" icon={<Settings2 size={15} />} label="设置" />
+          </nav>
+          <button
+            type="button"
+            onClick={() => setTheme(dark ? "light" : "dark")}
+            aria-label={dark ? "切换到浅色模式" : "切换到深色模式"}
+            title={dark ? "浅色模式" : "深色模式"}
+            className="ml-auto grid size-9 place-items-center rounded-xl border border-border text-muted-foreground transition hover:bg-accent hover:text-accent-foreground"
+          >
+            {dark ? <Sun size={17} /> : <Moon size={17} />}
+          </button>
+        </div>
+      </header>
+      <Outlet />
+      <footer className="mx-auto max-w-6xl px-5 pb-8 pt-3 text-center text-xs text-muted-foreground sm:px-8">
+        Go Quick · Go HTTP API + React + Wails
+      </footer>
+    </div>
+  )
 }
 
-function Runtime({ icon, title, detail }: { icon: ReactNode; title: string; detail: string }) {
-  return <div className="rounded-xl border border-[#e7e9e2] bg-[#fbfcf9] p-3"><div className="flex items-center gap-2 text-[#6d805d]">{icon}<p className="text-sm font-semibold text-[#454b3f]">{title}</p></div><p className="mt-1.5 text-xs text-[#858a7e]">{detail}</p></div>
+function NavItem({ to, icon, label, end = false }: { to: string; icon: ReactNode; label: string; end?: boolean }) {
+  return (
+    <NavLink to={to} end={end} className={({ isActive }) => `flex items-center gap-2 rounded-xl px-3 py-2 text-sm transition ${isActive ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground hover:bg-accent/60 hover:text-foreground"}`}>
+      {icon}{label}
+    </NavLink>
+  )
 }
-
-export default App
