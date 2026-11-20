@@ -31,6 +31,29 @@ On Windows, run:
 
 The script builds the frontend, copies it into the Go embed directory, then creates `dist/go-quick.exe` (Wails desktop) and `dist/go-quick-server.exe` (HTTP server with embedded frontend).
 
+On Linux, install Go, Node.js, and pnpm. The Wails desktop build also requires a C compiler, `pkg-config`, and the GTK 4, WebKitGTK 6.0, and libsoup 3 development packages. On Ubuntu 24.04 LTS, install the system dependencies with the following commands.
+
+```sh
+sudo apt update
+sudo apt install build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev libsoup-3.0-dev
+```
+
+Run `./build.sh` from the repository root. The script installs frontend dependencies using the lockfile and produces `dist/go-quick` (desktop) and `dist/go-quick-server` (HTTP server).
+
+If the desktop app exits on Ubuntu GNOME with a GSettings error about `org.gnome.settings-daemon.plugins.xsettings` and `antialiasing`, launch it from a terminal inside the GNOME session and try reading the desktop settings through the portal.
+
+```sh
+env -u GSETTINGS_SCHEMA_DIR GTK_USE_PORTAL=1 ./dist/go-quick
+```
+
+You can check that the session exposes the font setting through the portal with this command.
+
+```sh
+busctl --user call org.freedesktop.portal.Desktop /org/freedesktop/portal/desktop org.freedesktop.portal.Settings Read ss org.gnome.desktop.interface font-antialiasing
+```
+
+If the schema error persists and XWayland is available, try the X11 backend for this launch with `GDK_BACKEND=x11 ./dist/go-quick`.
+
 ## HTTP API
 
 The starter exposes `GET /api/health` and CRUD-style endpoints for the system configuration table: `GET /api/settings`, `POST /api/settings` (insert or update by key), and `DELETE /api/settings/{key}`. GORM automatically migrates the `app_settings` table at startup. SQLite uses `github.com/glebarez/sqlite`, a pure-Go driver that does not require CGO. Add application endpoints under `internal/api`; keep the UI independent of the runtime by calling HTTP endpoints instead of Wails-bound methods.
