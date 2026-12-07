@@ -72,19 +72,23 @@ func Run(ctx context.Context, input Request) (Result, int, error) {
 		return Result{}, 400, err
 	}
 	if input.Action == "undo" && len(history) > 0 {
-		history = history[:len(history)-1]
+		lastPlayerMove := len(history) - 1
+		if lastPlayerMove%2 != 0 {
+			lastPlayerMove--
+		}
+		history = history[:lastPlayerMove]
 		b, _ = replay(history)
 	}
 	result := state(history, b)
 	switch input.Action {
 	case "state", "undo":
 		return result, 200, nil
-	case "play", "hint", "compare", "reply", "evaluate":
+	case "play", "hint", "compare", "evaluate":
 	default:
 		return Result{}, 400, fmt.Errorf("未知的练习操作")
 	}
 	blackTurn := len(history)%2 != 0
-	if result.Status != "playing" || (input.Action != "evaluate" && blackTurn != (input.Action == "reply")) {
+	if result.Status != "playing" || (input.Action != "evaluate" && blackTurn) {
 		return Result{}, 400, fmt.Errorf("当前局面无法进行此操作")
 	}
 	if (input.Action == "play" || input.Action == "compare") && !slices.Contains(result.Legal, input.Move) {
@@ -119,7 +123,7 @@ func Run(ctx context.Context, input Request) (Result, int, error) {
 			result.Evaluation = &Evaluation{Depth: line.Depth, Kind: line.Kind, Score: score}
 			return nil
 		}
-		if input.Action == "play" || input.Action == "reply" {
+		if input.Action == "play" {
 			best, _, err := e.search(history, 9, 1, "")
 			if err != nil {
 				return err

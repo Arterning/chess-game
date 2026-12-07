@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"io"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -24,15 +25,29 @@ func TestInitialMoveCounts(t *testing.T) {
 	}
 }
 
-func TestUndoAndIllegalPlayerMove(t *testing.T) {
-	result, _, err := Run(context.Background(), Request{Action: "undo", History: []string{"b2e2", "b7e7"}})
-	if err != nil || len(result.History) != 1 || result.History[0] != "b2e2" || result.Board == initialBoard().cells() {
-		t.Fatalf("undo: %+v, %v", result, err)
+func TestUndoRestoresPlayerTurn(t *testing.T) {
+	opening := []string{"b2e2", "b7e7"}
+	expected, err := replay(opening)
+	if err != nil {
+		t.Fatal(err)
 	}
-	initial, _, err := Run(context.Background(), Request{Action: "undo", History: result.History})
+	for _, history := range [][]string{
+		{"b2e2", "b7e7", "a0a1", "a9a8"},
+		{"b2e2", "b7e7", "a0a1"},
+	} {
+		result, _, err := Run(context.Background(), Request{Action: "undo", History: history})
+		if err != nil || !slices.Equal(result.History, opening) || result.Board != expected.cells() ||
+			!slices.Contains(result.Legal, "a0a1") {
+			t.Fatalf("undo from %v: %+v, %v", history, result, err)
+		}
+	}
+	initial, _, err := Run(context.Background(), Request{Action: "undo", History: opening})
 	if err != nil || len(initial.History) != 0 || initial.Board != initialBoard().cells() {
-		t.Fatalf("second undo: %+v, %v", initial, err)
+		t.Fatalf("undo first round: %+v, %v", initial, err)
 	}
+}
+
+func TestIllegalPlayerMove(t *testing.T) {
 	_, status, err := Run(context.Background(), Request{Action: "play", Move: "b0b2"})
 	if status != 400 || err == nil {
 		t.Fatalf("illegal move: got %d, %v", status, err)
