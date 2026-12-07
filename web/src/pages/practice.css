@@ -7,13 +7,13 @@
 .practice p { margin-top: .4rem; color: var(--muted-foreground); }
 .practice-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(18rem, .65fr); align-items: start; gap: clamp(1rem, 3vw, 2rem); }
 .practice-status { min-height: 2.5rem; margin-bottom: .35rem; }
-.xiangqi-board { position: relative; isolation: isolate; aspect-ratio: 9 / 10; border-radius: 1rem; background: linear-gradient(128deg, #ffe1a4, #e9ad66); box-shadow: inset 0 0 0 1px #a86a3c, inset 0 0 1.2rem #8b471a35; color: #6d3419; }
+.xiangqi-board { position: relative; isolation: isolate; aspect-ratio: 9 / 10; border-radius: 1rem; background: #5C3A21; box-shadow: inset 0 0 0 1px #432916, inset 0 0 1.2rem #2e1b0e66; color: #ffe5ca; }
 .xiangqi-grid { position: absolute; inset: 5%; pointer-events: none; }
 .rank-line, .file-line, .palace, .river { position: absolute; }
-.rank-line { width: 100%; border-top: 1px solid #824a29; }
-.file-line { height: 100%; width: 1px; background: linear-gradient(#824a29 0 44.44%, transparent 44.44% 55.56%, #824a29 55.56%); }
-.full-file { background: #824a29; }
-.palace { left: 37.5%; width: 25%; height: 22.22%; background: linear-gradient(to bottom right, transparent calc(50% - .6px), #824a29 50%, transparent calc(50% + .6px)), linear-gradient(to bottom left, transparent calc(50% - .6px), #824a29 50%, transparent calc(50% + .6px)); }
+.rank-line { width: 100%; border-top: 1px solid #eed0b3; }
+.file-line { height: 100%; width: 1px; background: linear-gradient(#eed0b3 0 44.44%, transparent 44.44% 55.56%, #eed0b3 55.56%); }
+.full-file { background: #eed0b3; }
+.palace { left: 37.5%; width: 25%; height: 22.22%; background: linear-gradient(to bottom right, transparent calc(50% - .6px), #eed0b3 50%, transparent calc(50% + .6px)), linear-gradient(to bottom left, transparent calc(50% - .6px), #eed0b3 50%, transparent calc(50% + .6px)); }
 .palace-top { top: 0; }
 .palace-bottom { bottom: 0; }
 .river { inset: 44.45% 0; display: flex; justify-content: space-around; align-items: center; font: 650 clamp(.9rem, 3vw, 1.4rem) "KaiTi", serif; }
@@ -21,22 +21,40 @@
 .board-point:not(:disabled) { cursor: pointer; }
 .board-point:focus-visible { z-index: 2; outline: 2px solid #24473f; outline-offset: 2px; }
 .board-point[data-last="true"] { background: #884e3335; }
-.board-point[data-hint="origin"] { box-shadow: 0 0 0 2px #14634c; }
-.board-point[data-hint="destination"] { background: #236b5360; }
+.board-point[data-hint="origin"] { box-shadow: 0 0 0 2px #9af1ce; }
+.board-point[data-hint="destination"] { background: #9af1ce50; }
 .hint-arrow {
   position: absolute;
   z-index: 1;
   height: 1.9%;
   translate: 0 -50%;
   transform-origin: left center;
-  background: #14634c;
+  background: #9af1ce;
   clip-path: polygon(0 33%, calc(100% - min(.55rem, 50%)) 33%, calc(100% - min(.55rem, 50%)) 0,
     100% 50%, calc(100% - min(.55rem, 50%)) 100%, calc(100% - min(.55rem, 50%)) 67%, 0 67%);
   pointer-events: none;
 }
 .board-point[aria-pressed="true"] { outline: 2px solid #14634c; outline-offset: 2px; z-index: 1; }
-.xiangqi-piece { display: grid; place-items: center; width: 96%; aspect-ratio: 1; border-radius: 50%; border: 2px solid #8a552d; background: #fff0c9; color: #32251a; box-shadow: inset 0 0 0 2px #e9be83, 0 2px 4px #55311260; font: 750 clamp(1rem, 4vw, 2rem) "KaiTi", "Microsoft YaHei", serif; }
-.red-piece { color: #af3327; }
+.xiangqi-piece {
+  display: grid;
+  place-items: center;
+  width: 96%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid #151211;
+  background: radial-gradient(ellipse at 32% 20%, #696361, transparent 57%),
+    linear-gradient(155deg, #383432, #131110 80%);
+  color: #fff;
+  box-shadow: inset 0 1px 2px #ffffff60, inset 0 0 0 2px #ffffff26,
+    inset 0 -3px 4px #0008, 0 2px 4px #25160e80;
+  text-shadow: 0 1px 2px #0009;
+  font: 750 clamp(1rem, 4vw, 2rem) "KaiTi", "Microsoft YaHei", serif;
+}
+.red-piece {
+  border-color: #721b16;
+  background: radial-gradient(ellipse at 32% 20%, #f47e70, transparent 56%),
+    linear-gradient(155deg, #ce3f32, #8d1e19 80%);
+}
 .legal-point { width: 25%; aspect-ratio: 1; border-radius: 50%; background: #1d644d; }
 .board-files { display: flex; justify-content: space-between; margin: .4rem 4.5% 0; color: var(--muted-foreground); font: .875rem monospace; }
 .practice-panel { padding: 1rem; background: var(--card); border: 1px solid var(--border); border-radius: 1rem; }
