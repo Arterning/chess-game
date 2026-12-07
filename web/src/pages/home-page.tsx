@@ -20,6 +20,40 @@ const notation = (s: string) => s.slice(0, 2) + "–" + s.slice(2)
 const request = (action: Action, history: string[], move = "", signal?: AbortSignal) =>
   api<Position>("/api/practice", { method: "POST", body: JSON.stringify({ action, history, move }), signal })
 
+const practiceStorageKey = "xiangqi.practice.v1"
+
+function loadPractice(): { history: string[]; engineEnded?: boolean } {
+  try {
+    const stored: unknown = JSON.parse(window.localStorage.getItem(practiceStorageKey) ?? "null")
+    if (typeof stored === "object" && stored !== null && "history" in stored &&
+      Array.isArray(stored.history) && stored.history.length <= 1000 &&
+      stored.history.every((move: unknown) => typeof move === "string" && /^[a-i][0-9][a-i][0-9]$/.test(move))) {
+      return { history: stored.history, engineEnded: "engineEnded" in stored && stored.engineEnded === true }
+    }
+  } catch {
+    // Storage may be unavailable or contain invalid data.
+  }
+  return { history: [] }
+}
+
+function restorePractice(signal?: AbortSignal) {
+  const saved = loadPractice()
+  return request("state", saved.history, "", signal).then((position) =>
+    saved.engineEnded && position.status === "playing" ? { ...position, status: "engine-ended", legal: [] } : position,
+  )
+}
+
+function savePractice(position: Position) {
+  try {
+    window.localStorage.setItem(practiceStorageKey, JSON.stringify({
+      history: position.history,
+      engineEnded: position.status === "engine-ended",
+    }))
+  } catch {
+    // Play can continue when the browser blocks local storage.
+  }
+}
+
 function compare(best: Line, other: Line) {
   if (best.steps[0]?.move === other.steps[0]?.move) return "这一步是引擎首选。"
   if (best.kind !== "cp" || other.kind !== "cp") return "评分涉及杀棋。点选变化中的着法，查看双方应对。"
@@ -43,7 +77,9 @@ export function HomePage() {
 
   useEffect(() => {
     const controller = new AbortController()
-    request("state", [], "", controller.signal).then(setGame)
+    restorePractice(controller.signal).then((position) => {
+      if (!controller.signal.aborted) setGame(position)
+    })
       .catch((error: Error) => { if (!controller.signal.aborted) setError(error.message) })
       .finally(() => { if (!controller.signal.aborted) setPending("") })
     return () => controller.abort()
@@ -60,7 +96,8 @@ export function HomePage() {
     const startedAt = performance.now()
     const moveDuration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : pieceMoveDuration
     try {
-      const next = await request(action, history, move)
+      const next = await (action === "state" && !game ? restorePractice() : request(action, history, move))
+      if (action === "play" || action === "undo" || action === "state") savePractice(next)
       if (action === "play" && next.history.length === history.length + 2) {
         const reply = next.history[history.length + 1]
         const piece = next.board[indexOf(reply.slice(2))]
