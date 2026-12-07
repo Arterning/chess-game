@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type CSSProperties } from "react"
 import { Button } from "@/components/ui/button"
 import { api } from "@/lib/api"
 import "./practice.css"
@@ -13,6 +13,9 @@ const files = "abcdefghi"
 const square = (i: number) => files[i % 9] + (9 - Math.floor(i / 9))
 const indexOf = (s: string) => (9 - Number(s[1])) * 9 + files.indexOf(s[0])
 const red = (p: string) => p !== "." && p === p.toUpperCase()
+const robotMoveDuration = 680
+const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms))
+const boardPoint = (i: number) => ({ left: (5 + i % 9 * 11.25) + "%", top: (5 + Math.floor(i / 9) * 10) + "%" })
 const notation = (s: string) => s.slice(0, 2) + "–" + s.slice(2)
 const request = (action: Action, history: string[], move = "", signal?: AbortSignal) =>
   api<Position>("/api/practice", { method: "POST", body: JSON.stringify({ action, history, move }), signal })
@@ -34,6 +37,8 @@ export function HomePage() {
   const [preview, setPreview] = useState<{ line: Line; count: number }>()
   const [pending, setPending] = useState<Action | "">("state")
   const [error, setError] = useState("")
+  const [playerMove, setPlayerMove] = useState("")
+  const [robotMove, setRobotMove] = useState<{ move: string; piece: string }>()
 
   useEffect(() => {
     const controller = new AbortController()
@@ -46,8 +51,24 @@ export function HomePage() {
   async function act(action: Action, history = game?.history ?? [], move = "") {
     setPending(action)
     setError("")
+    if (action === "play") {
+      setPlayerMove(move)
+      setRobotMove(undefined)
+    }
+    const startedAt = performance.now()
     try {
-      setGame(await request(action, history, move))
+      const next = await request(action, history, move)
+      if (action === "play" && next.history.length === history.length + 2) {
+        const reply = next.history[history.length + 1]
+        const piece = next.board[indexOf(reply.slice(2))]
+        const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        await wait(Math.max(0, 420 - (performance.now() - startedAt)))
+        setRobotMove({ move: reply, piece })
+        if (!reducedMotion) await wait(robotMoveDuration)
+      } else if (action === "undo" || action === "state") {
+        setRobotMove(undefined)
+      }
+      setGame(next)
       setPreview(undefined)
       if (action !== "hint") {
         setSelected("")
@@ -56,6 +77,7 @@ export function HomePage() {
     } catch (error) {
       setError(error instanceof Error ? error.message : "请求失败")
     } finally {
+      setPlayerMove("")
       setPending("")
     }
   }
@@ -69,15 +91,17 @@ export function HomePage() {
   }
 
   const board = game?.board.split("") ?? []
-  for (const step of preview?.line.steps.slice(0, preview.count) ?? []) {
-    const from = indexOf(step.move.slice(0, 2))
-    board[indexOf(step.move.slice(2))] = board[from]
+  const visualMoves = preview?.line.steps.slice(0, preview.count).map((step) => step.move) ?? (playerMove ? [playerMove] : [])
+  for (const move of visualMoves) {
+    const from = indexOf(move.slice(0, 2))
+    board[indexOf(move.slice(2))] = board[from]
     board[from] = "."
   }
   const blackTurn = (game?.history.length ?? 0) % 2 !== 0
   const playable = game?.status === "playing" && !blackTurn
-  const last = preview ? preview.line.steps[preview.count - 1]?.move : game?.history.at(-1)
-  const hint = game?.lines?.[0]?.steps[0]?.move
+  const last = preview ? preview.line.steps[preview.count - 1]?.move : playerMove || game?.history.at(-1)
+  const hint = playerMove ? undefined : game?.lines?.[0]?.steps[0]?.move
+  const glowingPiece = !preview && robotMove ? (playerMove ? robotMove.move.slice(0, 2) : robotMove.move.slice(2)) : ""
   const status = !game ? "等待棋盘" : pending === "play" ? "Pikafish 正在应棋" :
     game.status === "red-win" ? "红方胜" : game.status === "black-win" ? "黑方胜" :
     game.status === "engine-ended" ? "引擎结束对局" : (blackTurn ? "黑方走棋" : "红方走棋") + (game.check ? " · 被将军" : "")
@@ -104,11 +128,11 @@ export function HomePage() {
             {!preview && hint && <HintArrow move={hint} destinationOccupied={board[indexOf(hint.slice(2))] !== "."} />}
             {board.map((piece, i) => {
               const coord = square(i)
-              const legal = !preview && selected && game?.legal.includes(selected + coord)
+              const legal = !pending && !preview && selected && game?.legal.includes(selected + coord)
               return <button key={coord} type="button" className="board-point"
-                style={{ left: (5 + i % 9 * 11.25) + "%", top: (5 + Math.floor(i / 9) * 10) + "%" }}
+                style={boardPoint(i)}
                 aria-label={coord + (piece === "." ? " 空位" : " " + (red(piece) ? "红" : "黑") + names[piece]) + (!preview && coord === hint?.slice(0, 2) ? "，推荐起点" : !preview && coord === hint?.slice(2) ? "，推荐落点" : "")}
-                aria-pressed={!preview && coord === selected}
+                aria-pressed={!playerMove && !preview && coord === selected}
                 disabled={!playable || !!preview || !!pending}
                 data-legal={!!legal}
                 data-last={coord === last?.slice(0, 2) || coord === last?.slice(2)}
@@ -121,9 +145,10 @@ export function HomePage() {
                   }
                 }}>
                 {piece === "." ? legal && <span className="legal-point" /> :
-                  <span className={"xiangqi-piece" + (red(piece) ? " red-piece" : "")}>{names[piece]}</span>}
+                  <span className={"xiangqi-piece" + (red(piece) ? " red-piece" : "")} style={coord === glowingPiece ? { visibility: "hidden" } : undefined}>{names[piece]}</span>}
               </button>
             })}
+            {!preview && robotMove && <RobotPiece key={robotMove.move + ":" + (playerMove || game?.history.at(-2))} {...robotMove} moving={!!playerMove} />}
           </div>
           <div className="board-files" aria-hidden="true">{[...files].map((file) => <span key={file}>{file}</span>)}</div>
         </section>
@@ -139,7 +164,7 @@ export function HomePage() {
             historyKey={game?.history.join(" ") ?? ""} status={game?.status} previewing={!!preview} />
           {(pending === "hint" || pending === "compare") && <p role="status">Pikafish 正在分析…</p>}
           {error && <p className="practice-error" role="alert">{error}</p>}
-          {game?.lines?.length ? (
+          {!playerMove && game?.lines?.length ? (
             <section className="analysis-lines">
               <div className="analysis-heading">
                 <h3>引擎分析</h3>
@@ -157,6 +182,24 @@ export function HomePage() {
         </aside>
       </div>
     </main>
+  )
+}
+
+function RobotPiece({ move, piece, moving }: { move: string; piece: string; moving: boolean }) {
+  const from = boardPoint(indexOf(move.slice(0, 2)))
+  const to = boardPoint(indexOf(move.slice(2)))
+  const style = {
+    ...to,
+    "--move-from-x": from.left,
+    "--move-from-y": from.top,
+    "--move-duration": robotMoveDuration + "ms",
+  } as CSSProperties
+  return (
+    <span className="board-point robot-piece" data-moving={moving} style={style} aria-hidden="true">
+      <span className="robot-piece-glow" />
+      <span className="xiangqi-piece">{names[piece]}</span>
+      <span className="robot-piece-orbit" />
+    </span>
   )
 }
 

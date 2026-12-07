@@ -73,3 +73,42 @@
 .board-point[data-legal="true"]:has(.xiangqi-piece) { outline: 2px dashed #14634c; }
 
 .position-evaluation strong { display: block; margin-top: .4rem; font-size: 1.15rem; }
+
+.robot-piece { z-index: 3; pointer-events: none; }
+.robot-piece[data-moving="true"] { animation: robot-slide var(--move-duration) cubic-bezier(.3, .1, .18, 1) both; }
+.robot-piece-glow {
+  position: absolute;
+  z-index: -1;
+  inset: -14%;
+  border-radius: 50%;
+  background: radial-gradient(circle, #7fffd4 35%, #58dabb77 57%, transparent 73%);
+}
+.robot-piece-orbit {
+  position: absolute;
+  inset: -5%;
+  border-radius: 50%;
+  border: 1px solid #9af1ce80;
+  animation: robot-orbit 2s linear infinite;
+}
+.robot-piece-orbit::before, .robot-piece-orbit::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 12%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #e2fff6;
+  box-shadow: 0 0 .35rem .12rem #75ffbe;
+  transform: translateY(-50%);
+}
+.robot-piece-orbit::before { left: -6%; }
+.robot-piece-orbit::after { right: -6%; }
+@keyframes robot-slide {
+  from { left: var(--move-from-x); top: var(--move-from-y); }
+}
+@keyframes robot-orbit {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .robot-piece[data-moving="true"], .robot-piece-orbit { animation: none; }
+}
