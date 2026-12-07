@@ -13,7 +13,7 @@ const files = "abcdefghi"
 const square = (i: number) => files[i % 9] + (9 - Math.floor(i / 9))
 const indexOf = (s: string) => (9 - Number(s[1])) * 9 + files.indexOf(s[0])
 const red = (p: string) => p !== "." && p === p.toUpperCase()
-const robotMoveDuration = 680
+const pieceMoveDuration = 680
 const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms))
 const boardPoint = (i: number) => ({ left: (5 + i % 9 * 11.25) + "%", top: (5 + Math.floor(i / 9) * 10) + "%" })
 const notation = (s: string) => s.slice(0, 2) + "–" + s.slice(2)
@@ -38,6 +38,7 @@ export function HomePage() {
   const [pending, setPending] = useState<Action | "">("state")
   const [error, setError] = useState("")
   const [playerMove, setPlayerMove] = useState("")
+  const [playerEffect, setPlayerEffect] = useState<{ move: string; piece: string }>()
   const [robotMove, setRobotMove] = useState<{ move: string; piece: string }>()
 
   useEffect(() => {
@@ -52,20 +53,25 @@ export function HomePage() {
     setPending(action)
     setError("")
     if (action === "play") {
+      if (game) setPlayerEffect({ move, piece: game.board[indexOf(move.slice(0, 2))] })
       setPlayerMove(move)
       setRobotMove(undefined)
     }
     const startedAt = performance.now()
+    const moveDuration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : pieceMoveDuration
     try {
       const next = await request(action, history, move)
       if (action === "play" && next.history.length === history.length + 2) {
         const reply = next.history[history.length + 1]
         const piece = next.board[indexOf(reply.slice(2))]
-        const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-        await wait(Math.max(0, 420 - (performance.now() - startedAt)))
+        const replyDelay = moveDuration ? moveDuration + 220 : 420
+        await wait(Math.max(0, replyDelay - (performance.now() - startedAt)))
         setRobotMove({ move: reply, piece })
-        if (!reducedMotion) await wait(robotMoveDuration)
+        if (moveDuration) await wait(moveDuration)
+      } else if (action === "play" && moveDuration) {
+        await wait(Math.max(0, moveDuration - (performance.now() - startedAt)))
       } else if (action === "undo" || action === "state") {
+        setPlayerEffect(undefined)
         setRobotMove(undefined)
       }
       setGame(next)
@@ -75,6 +81,7 @@ export function HomePage() {
         setAnalyzingMove(false)
       }
     } catch (error) {
+      if (action === "play") setPlayerEffect(undefined)
       setError(error instanceof Error ? error.message : "请求失败")
     } finally {
       setPlayerMove("")
@@ -101,7 +108,9 @@ export function HomePage() {
   const playable = game?.status === "playing" && !blackTurn
   const last = preview ? preview.line.steps[preview.count - 1]?.move : playerMove || game?.history.at(-1)
   const hint = playerMove ? undefined : game?.lines?.[0]?.steps[0]?.move
-  const glowingPiece = !preview && robotMove ? (playerMove ? robotMove.move.slice(0, 2) : robotMove.move.slice(2)) : ""
+  const playerDestination = playerEffect?.move.slice(2)
+  const showPlayerEffect = !preview && playerEffect && playerDestination && board[indexOf(playerDestination)] === playerEffect.piece
+  const robotSquare = !preview && robotMove ? (playerMove ? robotMove.move.slice(0, 2) : robotMove.move.slice(2)) : ""
   const status = !game ? "等待棋盘" : pending === "play" ? "Pikafish 正在应棋" :
     game.status === "red-win" ? "红方胜" : game.status === "black-win" ? "黑方胜" :
     game.status === "engine-ended" ? "引擎结束对局" : (blackTurn ? "黑方走棋" : "红方走棋") + (game.check ? " · 被将军" : "")
@@ -145,10 +154,11 @@ export function HomePage() {
                   }
                 }}>
                 {piece === "." ? legal && <span className="legal-point" /> :
-                  <span className={"xiangqi-piece" + (red(piece) ? " red-piece" : "")} style={coord === glowingPiece ? { visibility: "hidden" } : undefined}>{names[piece]}</span>}
+                  <span className={"xiangqi-piece" + (red(piece) ? " red-piece" : "")} style={coord === robotSquare || (showPlayerEffect && coord === playerDestination) ? { visibility: "hidden" } : undefined}>{names[piece]}</span>}
               </button>
             })}
-            {!preview && robotMove && <RobotPiece key={robotMove.move + ":" + (playerMove || game?.history.at(-2))} {...robotMove} moving={!!playerMove} />}
+            {showPlayerEffect && <MovingPiece key={playerEffect.move} {...playerEffect} moving={!!playerMove} />}
+            {!preview && robotMove && <MovingPiece key={robotMove.move + ":" + (playerMove || game?.history.at(-2))} {...robotMove} moving={!!playerMove} />}
           </div>
           <div className="board-files" aria-hidden="true">{[...files].map((file) => <span key={file}>{file}</span>)}</div>
         </section>
@@ -185,20 +195,20 @@ export function HomePage() {
   )
 }
 
-function RobotPiece({ move, piece, moving }: { move: string; piece: string; moving: boolean }) {
+function MovingPiece({ move, piece, moving }: { move: string; piece: string; moving: boolean }) {
   const from = boardPoint(indexOf(move.slice(0, 2)))
   const to = boardPoint(indexOf(move.slice(2)))
   const style = {
     ...to,
     "--move-from-x": from.left,
     "--move-from-y": from.top,
-    "--move-duration": robotMoveDuration + "ms",
+    "--move-duration": pieceMoveDuration + "ms",
   } as CSSProperties
   return (
-    <span className="board-point robot-piece" data-moving={moving} style={style} aria-hidden="true">
-      <span className="robot-piece-glow" />
-      <span className="xiangqi-piece">{names[piece]}</span>
-      <span className="robot-piece-orbit" />
+    <span className="board-point animated-piece" data-side={red(piece) ? "red" : "black"} data-moving={moving} style={style} aria-hidden="true">
+      <span className="piece-glow" />
+      <span className={"xiangqi-piece" + (red(piece) ? " red-piece" : "")}>{names[piece]}</span>
+      <span className="piece-orbit" />
     </span>
   )
 }
