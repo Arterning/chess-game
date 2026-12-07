@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react"
+import { Link } from "react-router"
+import { difficultyLabels, loadMatch, loadReplay, matchStatus, updateMatch, type MatchDetail, type MatchReplay } from "@/lib/matches"
 import { Button } from "@/components/ui/button"
 import { api } from "@/lib/api"
 import "./practice.css"
@@ -7,7 +9,7 @@ type Step = { move: string; piece: string; capture?: string; check: boolean }
 type Evaluation = { depth: number; kind: "cp" | "mate"; score: number }
 type Line = Evaluation & { steps: Step[] }
 type Position = { board: string; history: string[]; legal: string[]; status: string; check: boolean; lines?: Line[]; candidate?: Line; evaluation?: Evaluation }
-type Action = "state" | "play" | "hint" | "compare" | "undo" | "evaluate"
+type Action = "state" | "play" | "hint" | "compare" | "undo" | "evaluate" | "resign"
 const names: Record<string, string> = { K: "帅", A: "仕", B: "相", N: "马", R: "车", C: "炮", P: "兵", k: "将", a: "士", b: "象", n: "马", r: "车", c: "炮", p: "卒" }
 const files = "abcdefghi"
 const square = (i: number) => files[i % 9] + (9 - Math.floor(i / 9))
@@ -63,7 +65,10 @@ function compare(best: Line, other: Line) {
   return "这一步的红方评分低 " + gap + "。回放黑方第一着，查看对手的应对。"
 }
 
-export function HomePage() {
+export function HomePage({ matchId, startInReplay = false }: { matchId?: string; startInReplay?: boolean }) {
+  const [match, setMatch] = useState<MatchDetail<Position>>()
+  const [archive, setArchive] = useState<(MatchReplay & { index: number; branch: number })>()
+  const [loadingReplay, setLoadingReplay] = useState(false)
   const boardRef = useRef<HTMLElement>(null)
   const [game, setGame] = useState<Position>()
   const [selected, setSelected] = useState("")
@@ -77,13 +82,22 @@ export function HomePage() {
 
   useEffect(() => {
     const controller = new AbortController()
-    restorePractice(controller.signal).then((position) => {
-      if (!controller.signal.aborted) setGame(position)
+    const load = matchId ? loadMatch<Position>(matchId, controller.signal).then((loaded) => {
+      if (!controller.signal.aborted) setMatch(loaded)
+      return loaded.position
+    }) : restorePractice(controller.signal)
+    load.then(async (position) => {
+      if (controller.signal.aborted) return
+      setGame(position)
+      if (matchId && startInReplay) {
+        const replay = await loadReplay(matchId, 0, controller.signal)
+        if (!controller.signal.aborted) setArchive({ ...replay, branch: 0, index: 0 })
+      }
     })
       .catch((error: Error) => { if (!controller.signal.aborted) setError(error.message) })
       .finally(() => { if (!controller.signal.aborted) setPending("") })
     return () => controller.abort()
-  }, [])
+  }, [matchId, startInReplay])
 
   async function act(action: Action, history = game?.history ?? [], move = "") {
     setPending(action)
@@ -96,8 +110,11 @@ export function HomePage() {
     const startedAt = performance.now()
     const moveDuration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : pieceMoveDuration
     try {
-      const next = await (action === "state" && !game ? restorePractice() : request(action, history, move))
-      if (action === "play" || action === "undo" || action === "state") savePractice(next)
+      const savedAction = action === "play" || action === "undo" || action === "resign"
+      const nextMatch = matchId && match && savedAction ? await updateMatch<Position>(matchId, match.version, action, move) : undefined
+      if (nextMatch) setMatch(nextMatch)
+      const next = nextMatch?.position ?? await (action === "state" && !game ? restorePractice() : request(action, history, move))
+      if (!matchId && (savedAction || action === "state")) savePractice(next)
       if (action === "play" && next.history.length === history.length + 2) {
         const reply = next.history[history.length + 1]
         const piece = next.board[indexOf(reply.slice(2))]
@@ -107,7 +124,7 @@ export function HomePage() {
         if (moveDuration) await wait(moveDuration)
       } else if (action === "play" && moveDuration) {
         await wait(Math.max(0, moveDuration - (performance.now() - startedAt)))
-      } else if (action === "undo" || action === "state") {
+      } else if (action === "undo" || action === "state" || action === "resign") {
         setPlayerEffect(undefined)
         setRobotMove(undefined)
       }
@@ -126,6 +143,23 @@ export function HomePage() {
     }
   }
 
+  async function openReplay(branch = 0) {
+    if (!matchId) return
+    setLoadingReplay(true)
+    setError("")
+    try {
+      const replay = await loadReplay(matchId, branch)
+      setPreview(undefined)
+      setSelected("")
+      setAnalyzingMove(false)
+      setArchive({ ...replay, branch, index: 0 })
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "无法读取棋谱")
+    } finally {
+      setLoadingReplay(false)
+    }
+  }
+
   function continuePlaying() {
     setPreview(undefined)
     setAnalyzingMove(false)
@@ -134,7 +168,7 @@ export function HomePage() {
     boardRef.current?.focus()
   }
 
-  const board = game?.board.split("") ?? []
+  const board = (archive?.boards[archive.index] ?? game?.board)?.split("") ?? []
   const visualMoves = preview?.line.steps.slice(0, preview.count).map((step) => step.move) ?? (playerMove ? [playerMove] : [])
   for (const move of visualMoves) {
     const from = indexOf(move.slice(0, 2))
@@ -142,26 +176,27 @@ export function HomePage() {
     board[from] = "."
   }
   const blackTurn = (game?.history.length ?? 0) % 2 !== 0
-  const playable = game?.status === "playing" && !blackTurn
-  const last = preview ? preview.line.steps[preview.count - 1]?.move : playerMove || game?.history.at(-1)
-  const hint = playerMove ? undefined : game?.lines?.[0]?.steps[0]?.move
+  const playable = game?.status === "playing" && !blackTurn && !archive && !loadingReplay
+  const last = archive ? archive.moves[archive.index - 1] : preview ? preview.line.steps[preview.count - 1]?.move : playerMove || game?.history.at(-1)
+  const hint = playerMove || archive ? undefined : game?.lines?.[0]?.steps[0]?.move
   const playerDestination = playerEffect?.move.slice(2)
-  const showPlayerEffect = !preview && playerEffect && playerDestination && board[indexOf(playerDestination)] === playerEffect.piece
-  const robotSquare = !preview && robotMove ? (playerMove ? robotMove.move.slice(0, 2) : robotMove.move.slice(2)) : ""
+  const showPlayerEffect = !archive && !preview && playerEffect && playerDestination && board[indexOf(playerDestination)] === playerEffect.piece
+  const robotSquare = !archive && !preview && robotMove ? (playerMove ? robotMove.move.slice(0, 2) : robotMove.move.slice(2)) : ""
   const status = !game ? "等待棋盘" : pending === "play" ? "Pikafish 正在应棋" :
-    game.status === "red-win" ? "红方胜" : game.status === "black-win" ? "黑方胜" :
+    game.status === "resigned" ? "红方投降 · 黑方胜" : game.status === "red-win" ? "红方胜" : game.status === "black-win" ? "黑方胜" :
     game.status === "engine-ended" ? "引擎结束对局" : (blackTurn ? "黑方走棋" : "红方走棋") + (game.check ? " · 被将军" : "")
 
   return (
     <main className="practice">
       <header className="practice-heading">
-        <div><h1>象棋练习</h1><p>你执红，Pikafish 执黑。</p></div>
-        <Button variant="outline" disabled={!!pending} onClick={() => void act("state", [])}>{game ? "重新开局" : "加载棋盘"}</Button>
+        <div><h1>{matchId ? "象棋对弈" : "象棋练习"}</h1><p>你执红，Pikafish 执黑。{match && " 难度 · " + difficultyLabels[match.difficulty]}</p></div>
+        {matchId ? <Link to="/matches" className="match-link">对弈列表</Link> :
+          <Button variant="outline" disabled={!!pending} onClick={() => void act("state", [])}>{game ? "重新开局" : "加载棋盘"}</Button>}
       </header>
       <div className="practice-layout">
         <section ref={boardRef} tabIndex={-1} aria-label="象棋棋盘">
           <div className="practice-status" aria-live="polite">
-            <strong>{preview ? "分析回放 · 第 " + preview.count + " 着" : status}</strong>
+            <strong>{archive ? "棋谱回放 · " + archive.index + " / " + archive.moves.length + " 着" : preview ? "分析回放 · 第 " + preview.count + " 着" : status}</strong>
             {preview && <Button size="sm" variant="outline" onClick={() => setPreview(undefined)}>退出回放</Button>}
           </div>
           <div className="xiangqi-board">
@@ -195,23 +230,45 @@ export function HomePage() {
               </button>
             })}
             {showPlayerEffect && <MovingPiece key={playerEffect.move} {...playerEffect} moving={!!playerMove} />}
-            {!preview && robotMove && <MovingPiece key={robotMove.move + ":" + (playerMove || game?.history.at(-2))} {...robotMove} moving={!!playerMove} />}
+            {!archive && !preview && robotMove && <MovingPiece key={robotMove.move + ":" + (playerMove || game?.history.at(-2))} {...robotMove} moving={!!playerMove} />}
           </div>
           <div className="board-files" aria-hidden="true">{[...files].map((file) => <span key={file}>{file}</span>)}</div>
         </section>
         <aside className="practice-panel">
           <h2>练习助手</h2>
-          <p>{analyzingMove ? "选棋子和落点，查看这步的分析。" : "先选红方棋子，再点落点走棋。"}</p>
-          <div className="practice-actions">
+          {!archive && game?.status === "playing" && <p>{analyzingMove ? "选棋子和落点，查看这步的分析。" : "先选红方棋子，再点落点走棋。"}</p>}
+          {archive ? (
+            <section className="match-replay">
+              <h3>棋谱回放</h3>
+              {!!match?.branchCount && <label>棋谱
+                <select disabled={loadingReplay} value={archive.branch} onChange={(event) => void openReplay(Number(event.target.value))}>
+                  <option value={0}>当前棋谱</option>
+                  {Array.from({ length: match.branchCount }, (_, index) => <option key={index} value={index + 1}>悔棋前棋谱 {index + 1}</option>)}
+                </select>
+              </label>}
+              <input aria-label="回放进度" type="range" min={0} max={archive.moves.length} value={archive.index}
+                disabled={loadingReplay || !archive.moves.length}
+                onChange={(event) => setArchive({ ...archive, index: Number(event.target.value) })} />
+              <div className="practice-actions">
+                <Button variant="outline" disabled={loadingReplay || archive.index === 0} onClick={() => setArchive({ ...archive, index: archive.index - 1 })}>上一着</Button>
+                <Button variant="outline" disabled={loadingReplay || archive.index === archive.moves.length} onClick={() => setArchive({ ...archive, index: archive.index + 1 })}>下一着</Button>
+                <Button variant="outline" disabled={loadingReplay} onClick={() => setArchive(undefined)}>退出棋谱</Button>
+              </div>
+              <p>{archive.index ? (archive.index % 2 ? "红方 " : "黑方 ") + notation(archive.moves[archive.index - 1]) : "初始局面"}</p>
+            </section>
+          ) : <div className="practice-actions">
             <Button variant="outline" disabled={!playable || !!pending || !!preview} onClick={() => void act("hint")}>提示</Button>
             <Button variant={analyzingMove ? "default" : "outline"} aria-pressed={analyzingMove} disabled={!playable || !!pending || !!preview} onClick={() => setAnalyzingMove(!analyzingMove)}>{analyzingMove ? "取消分析" : "分析这步"}</Button>
-            <Button variant="outline" disabled={!game?.history.length || !!pending} onClick={() => void act("undo")}>悔棋</Button>
-          </div>
-          <PositionEvaluation key={game?.history.join(" ") + ":" + game?.status}
-            historyKey={game?.history.join(" ") ?? ""} status={game?.status} previewing={!!preview} />
+            <Button variant="outline" disabled={!game?.history.length || !!pending || game.status === "resigned" || loadingReplay} onClick={() => void act("undo")}>悔棋</Button>
+            {match && <Button variant="outline" disabled={!!pending || loadingReplay} onClick={() => void openReplay()}>棋谱回放</Button>}
+            {match && game?.status === "playing" && <Button variant="destructive" disabled={!!pending || loadingReplay}
+              onClick={() => { if (window.confirm("确认投降？本局棋谱会保留。")) void act("resign") }}>投降</Button>}
+          </div>}
+          {!archive && <PositionEvaluation key={game?.history.join(" ") + ":" + game?.status}
+            historyKey={game?.history.join(" ") ?? ""} status={game?.status} previewing={!!preview} />}
           {(pending === "hint" || pending === "compare") && <p role="status">Pikafish 正在分析…</p>}
           {error && <p className="practice-error" role="alert">{error}</p>}
-          {!playerMove && game?.lines?.length ? (
+          {!archive && !playerMove && game?.lines?.length ? (
             <section className="analysis-lines">
               <div className="analysis-heading">
                 <h3>引擎分析</h3>
@@ -285,6 +342,7 @@ function PositionEvaluation({ historyKey, status, previewing }: { historyKey: st
   let summary = "等待棋局"
   if (status === "red-win") summary = "红方胜"
   else if (status === "black-win") summary = "黑方胜"
+  else if (status === "resigned") summary = matchStatus(status)
   else if (status === "engine-ended") summary = "引擎结束对局"
   else if (failed) summary = "暂时无法获取估分"
   else if (evaluation) {

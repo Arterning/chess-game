@@ -14,6 +14,12 @@ $env:PIKAFISH_PATH = 'C:\path\to\pikafish.exe'
 
 练习时你执红。选中棋子后，点击合法落点即可走棋。想比较某一步时，先点「分析这步」，再选棋子和落点。「提示」会显示候选走法，点击变化中的着法可在棋盘上回放。「悔棋」撤回你最近的一着和 Pikafish 随后的应棋，之后仍由你走。棋谱保存在当前浏览器，刷新后会恢复棋局。点击「重新开局」会清空当前棋谱。
 
+## 象棋对弈
+
+从「对弈」菜单选择入门、标准或挑战，再开始一局和 Pikafish 的对弈。难度通过搜索深度和候选走法选择实现；提示与局面估分沿用练习模式的分析设置。
+
+对弈棋谱保存在 Go 后端的 SQLite 数据库中。进行中的棋局可以从「对弈记录」继续；结束后可以逐着回放。悔棋前的走法也会作为单独的棋谱保留，投降会结束当前对弈并保留记录。
+
 ## 项目结构
 
 Go Quick is a small starter for applications that share one Go HTTP API and React frontend across two runtimes:

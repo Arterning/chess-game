@@ -63,6 +63,10 @@ func annotate(b board, line Line) Line {
 	return line
 }
 func Run(ctx context.Context, input Request) (Result, int, error) {
+	return RunWithDifficulty(ctx, input, "")
+}
+
+func RunWithDifficulty(ctx context.Context, input Request, difficulty string) (Result, int, error) {
 	if len(input.History) > 1000 {
 		return Result{}, 400, fmt.Errorf("棋谱过长")
 	}
@@ -124,7 +128,7 @@ func Run(ctx context.Context, input Request) (Result, int, error) {
 			return nil
 		}
 		if input.Action == "play" {
-			best, _, err := e.search(history, 9, 1, "")
+			best, err := matchReply(e, history, difficulty)
 			if err != nil {
 				return err
 			}
