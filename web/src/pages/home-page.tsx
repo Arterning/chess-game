@@ -101,17 +101,18 @@ export function HomePage() {
               <i className="palace palace-top" /><i className="palace palace-bottom" />
               <div className="river"><span>楚 河</span><span>汉 界</span></div>
             </div>
+            {!preview && hint && <HintArrow move={hint} destinationOccupied={board[indexOf(hint.slice(2))] !== "."} />}
             {board.map((piece, i) => {
               const coord = square(i)
               const legal = !preview && selected && game?.legal.includes(selected + coord)
               return <button key={coord} type="button" className="board-point"
                 style={{ left: (5 + i % 9 * 11.25) + "%", top: (5 + Math.floor(i / 9) * 10) + "%" }}
-                aria-label={coord + (piece === "." ? " 空位" : " " + (red(piece) ? "红" : "黑") + names[piece])}
+                aria-label={coord + (piece === "." ? " 空位" : " " + (red(piece) ? "红" : "黑") + names[piece]) + (!preview && coord === hint?.slice(0, 2) ? "，推荐起点" : !preview && coord === hint?.slice(2) ? "，推荐落点" : "")}
                 aria-pressed={!preview && coord === selected}
                 disabled={!playable || !!preview || !!pending}
                 data-legal={!!legal}
                 data-last={coord === last?.slice(0, 2) || coord === last?.slice(2)}
-                data-hint={!preview && (coord === hint?.slice(0, 2) || coord === hint?.slice(2))}
+                data-hint={!preview && (coord === hint?.slice(0, 2) ? "origin" : coord === hint?.slice(2) ? "destination" : undefined)}
                 onClick={() => {
                   if (red(piece)) {
                     setSelected(coord === selected ? "" : coord)
@@ -156,6 +157,25 @@ export function HomePage() {
         </aside>
       </div>
     </main>
+  )
+}
+
+function HintArrow({ move, destinationOccupied }: { move: string; destinationOccupied: boolean }) {
+  const from = indexOf(move.slice(0, 2))
+  const to = indexOf(move.slice(2))
+  // Use board-height units on both axes so the arrow matches the rendered grid.
+  const dx = (to % 9 - from % 9) * 10.125
+  const dy = (Math.floor(to / 9) - Math.floor(from / 9)) * 10
+  const distance = Math.hypot(dx, dy)
+  const startInset = 4.5
+  const endInset = destinationOccupied ? 4 : 0
+  return (
+    <span className="hint-arrow" aria-hidden="true" style={{
+      left: (5 + from % 9 * 11.25 + startInset * dx / distance / .9) + "%",
+      top: (5 + Math.floor(from / 9) * 10 + startInset * dy / distance) + "%",
+      width: ((distance - startInset - endInset) / .9) + "%",
+      rotate: Math.atan2(dy, dx) + "rad",
+    }} />
   )
 }
 
