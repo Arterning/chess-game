@@ -1,5 +1,21 @@
 # Go Quick
 
+## 象棋练习模式
+
+1. 下载并解压 [Pikafish 官方发行包](https://github.com/official-pikafish/Pikafish/releases/latest)。将可执行文件与包内的 NNUE 权重文件放在同一目录。
+2. 在项目根目录的 PowerShell 中设置引擎路径，再启动已有的开发入口。
+
+```powershell
+$env:PIKAFISH_PATH = 'C:\path\to\pikafish.exe'
+.\dev.bat
+```
+
+如果已将名为 `pikafish` 的可执行文件加入 PATH，可以省略环境变量。首次启动前在 `web` 目录执行 `pnpm install --frozen-lockfile`。
+
+练习时你执红。选中棋子和落点后，可以确认落子或先分析这一步。「提示」会显示候选走法，点击变化中的着法可在棋盘上回放。「悔棋」回到上一轮红方走棋前。对局随当前练习页面保存，刷新会重新开局。
+
+## 项目结构
+
 Go Quick is a small starter for applications that share one Go HTTP API and React frontend across two runtimes:
 
 - A Wails desktop application starts the Go server on an available loopback port and opens its embedded frontend.

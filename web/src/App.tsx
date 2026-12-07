@@ -27,10 +27,10 @@ function AppShell() {
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-7 px-5 sm:px-8">
           <NavLink to="/" className="flex items-center gap-2 font-semibold tracking-tight">
             <span className="grid size-8 place-items-center rounded-xl bg-primary text-primary-foreground"><Zap size={17} /></span>
-            Go Quick
+            象棋
           </NavLink>
           <nav className="flex h-full items-center gap-1">
-            <NavItem to="/" icon={<Home size={15} />} label="首页" end />
+            <NavItem to="/" icon={<Home size={15} />} label="练习" end />
             <NavItem to="/settings" icon={<Settings2 size={15} />} label="设置" />
           </nav>
           <button
@@ -45,9 +45,6 @@ function AppShell() {
         </div>
       </header>
       <Outlet />
-      <footer className="mx-auto max-w-6xl px-5 pb-8 pt-3 text-center text-xs text-muted-foreground sm:px-8">
-        Go Quick · Go HTTP API + React + Wails
-      </footer>
     </div>
   )
 }

@@ -22,6 +22,7 @@ type Health struct {
 
 func NewHandler(db *gorm.DB) http.Handler {
 	mux := http.NewServeMux()
+	registerPractice(mux)
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, Health{Name: "Go Quick", Status: "ok", Database: "SQLite (pure Go)", Timestamp: time.Now().UTC()})
 	})
