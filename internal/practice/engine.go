@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"go-quick/internal/pikafishbundle"
 )
 
 type Line struct {
@@ -41,7 +43,14 @@ func (e engine) until(prefix string, receive func(string)) (string, error) {
 func withEngine(ctx context.Context, run func(engine) error) error {
 	path := strings.TrimSpace(os.Getenv("PIKAFISH_PATH"))
 	if path == "" {
-		path = "pikafish"
+		embeddedPath, err := pikafishbundle.Path()
+		if err != nil {
+			return fmt.Errorf("无法准备内置 Pikafish：%w", err)
+		}
+		path = embeddedPath
+		if path == "" {
+			path = "pikafish"
+		}
 	}
 	path, err := exec.LookPath(path)
 	if err != nil {
@@ -54,6 +63,7 @@ func withEngine(ctx context.Context, run func(engine) error) error {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, path)
+	configureEngineProcess(cmd)
 	cmd.Dir = filepath.Dir(path)
 	cmd.Stderr = os.Stderr
 	in, err := cmd.StdinPipe()

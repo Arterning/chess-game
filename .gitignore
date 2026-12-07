@@ -8,3 +8,4 @@
 *.log
 .pnpm-store
 Pikafish
+/internal/pikafishbundle/payload/

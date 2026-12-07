@@ -17,13 +17,13 @@ func main() {
 	defer shutdownBackend(backend)
 
 	app := application.New(application.Options{
-		Name:        "Go Quick",
-		Description: "A reusable Go HTTP and Wails application starter",
+		Name:        "象棋",
+		Description: "象棋练习和对弈",
 		OnShutdown:  func() { shutdownBackend(backend) },
 	})
 	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Name:      "main-window",
-		Title:     "Go Quick",
+		Title:     "象棋",
 		URL:       backend.URL,
 		Width:     1280,
 		Height:    820,

@@ -57,7 +57,9 @@ On Windows, run:
 ./build.ps1
 ```
 
-The script builds the frontend, copies it into the Go embed directory, then creates `dist/go-quick.exe` (Wails desktop) and `dist/go-quick-server.exe` (HTTP server with embedded frontend).
+Windows x64 构建需要先把 Pikafish 官方发行包解压到项目根目录的 `Pikafish`，也可以运行 `./build.ps1 -PikafishDir <目录>` 指定位置。构建产物为 `dist/chess-game.exe`（桌面版）和 `dist/chess-game-server.exe`（HTTP 服务版）。两个 exe 均内置前端、Go 后端、Pikafish 和 NNUE 权重。
+
+运行时会将内置引擎释放到当前用户的缓存目录。可用 `PIKAFISH_PATH` 覆盖内置版本。桌面版使用 Windows 的 WebView2 运行时；服务版启动后访问 `http://127.0.0.1:34115`。
 
 On Linux, install Go, Node.js, and pnpm. The Wails desktop build also requires a C compiler, `pkg-config`, and the GTK 4, WebKitGTK 6.0, and libsoup 3 development packages. On Ubuntu 24.04 LTS, install the system dependencies with the following commands.
 
