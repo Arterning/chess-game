@@ -28,7 +28,7 @@ function compare(best: Line, other: Line) {
 export function HomePage() {
   const [game, setGame] = useState<Position>()
   const [selected, setSelected] = useState("")
-  const [target, setTarget] = useState("")
+  const [analyzingMove, setAnalyzingMove] = useState(false)
   const [preview, setPreview] = useState<{ line: Line; count: number }>()
   const [pending, setPending] = useState<Action | "">("state")
   const [error, setError] = useState("")
@@ -41,15 +41,15 @@ export function HomePage() {
     return () => controller.abort()
   }, [])
 
-  async function act(action: Action, history = game?.history ?? []) {
+  async function act(action: Action, history = game?.history ?? [], move = "") {
     setPending(action)
     setError("")
     try {
-      setGame(await request(action, history, selected + target))
+      setGame(await request(action, history, move))
       setPreview(undefined)
-      if (action !== "hint" && action !== "compare") {
+      if (action !== "hint") {
         setSelected("")
-        setTarget("")
+        setAnalyzingMove(false)
       }
     } catch (error) {
       setError(error instanceof Error ? error.message : "请求失败")
@@ -65,7 +65,6 @@ export function HomePage() {
     board[from] = "."
   }
   const playable = game?.status === "playing"
-  const ready = !!target && !!game?.legal.includes(selected + target)
   const last = preview ? preview.line.steps[preview.count - 1]?.move : game?.history.at(-1)
   const hint = game?.lines?.[0]?.steps[0]?.move
   const status = !game ? "等待棋盘" : pending === "play" ? "Pikafish 正在应棋" :
@@ -97,7 +96,7 @@ export function HomePage() {
               return <button key={coord} type="button" className="board-point"
                 style={{ left: (5 + i % 9 * 11.25) + "%", top: (5 + Math.floor(i / 9) * 10) + "%" }}
                 aria-label={coord + (piece === "." ? " 空位" : " " + (red(piece) ? "红" : "黑") + names[piece])}
-                aria-pressed={!preview && (coord === selected || coord === target)}
+                aria-pressed={!preview && coord === selected}
                 disabled={!playable || !!preview || !!pending}
                 data-legal={!!legal}
                 data-last={coord === last?.slice(0, 2) || coord === last?.slice(2)}
@@ -105,9 +104,8 @@ export function HomePage() {
                 onClick={() => {
                   if (red(piece)) {
                     setSelected(coord === selected ? "" : coord)
-                    setTarget("")
                   } else if (legal) {
-                    setTarget(coord === target ? "" : coord)
+                    void act(analyzingMove ? "compare" : "play", game?.history, selected + coord)
                   }
                 }}>
                 {piece === "." ? legal && <span className="legal-point" /> :
@@ -119,11 +117,10 @@ export function HomePage() {
         </section>
         <aside className="practice-panel">
           <h2>练习助手</h2>
-          <p>{ready ? "已选 " + notation(selected + target) : "先选红方棋子，再选落点。"}</p>
+          <p>{analyzingMove ? "选棋子和落点，查看这步的分析。" : "先选红方棋子，再点落点走棋。"}</p>
           <div className="practice-actions">
-            <Button disabled={!ready || !!pending || !!preview} onClick={() => void act("play")}>确认落子</Button>
             <Button variant="outline" disabled={!playable || !!pending || !!preview} onClick={() => void act("hint")}>提示</Button>
-            <Button variant="outline" disabled={!ready || !!pending || !!preview} onClick={() => void act("compare")}>分析这步</Button>
+            <Button variant={analyzingMove ? "default" : "outline"} aria-pressed={analyzingMove} disabled={!playable || !!pending || !!preview} onClick={() => setAnalyzingMove(!analyzingMove)}>{analyzingMove ? "取消分析" : "分析这步"}</Button>
             <Button variant="outline" disabled={!game?.history.length || !!pending} onClick={() => void act("undo")}>悔棋</Button>
           </div>
           {(pending === "hint" || pending === "compare") && <p role="status">Pikafish 正在分析…</p>}
