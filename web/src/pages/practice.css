@@ -29,16 +29,17 @@
 .board-files { display: flex; justify-content: space-between; margin: .4rem 4.5% 0; color: var(--muted-foreground); font: .875rem monospace; }
 .practice-panel { padding: 1rem; background: var(--card); border: 1px solid var(--border); border-radius: 1rem; }
 .practice-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; margin-top: 1rem; }
-.analysis-lines, .practice-history { margin-top: 1.25rem; border-top: 1px solid var(--border); padding-top: 1rem; }
+.analysis-lines, .position-evaluation { margin-top: 1.25rem; border-top: 1px solid var(--border); padding-top: 1rem; }
 .variation { margin-top: .7rem; padding: .65rem; border: 1px solid var(--border); border-radius: .65rem; }
-.variation ol, .practice-history ol { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .5rem; font-size: .875rem; }
-.variation li button, .practice-history li { padding: .25rem .4rem; border-radius: .3rem; background: var(--muted); }
+.variation ol { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .5rem; font-size: .875rem; }
+.variation li button { padding: .25rem .4rem; border-radius: .3rem; background: var(--muted); }
 .variation li button { cursor: pointer; }
 .variation li button:hover { background: var(--accent); }
-.practice-history ol { max-height: 10rem; overflow: auto; }
 .practice p.practice-error { color: var(--destructive); }
 @media (max-width: 760px) {
   .practice-layout { grid-template-columns: 1fr; }
   .xiangqi-piece { font-size: clamp(1rem, 5vw, 2rem); }
 }
 .board-point[data-legal="true"]:has(.xiangqi-piece) { outline: 2px dashed #14634c; }
+
+.position-evaluation strong { display: block; margin-top: .4rem; font-size: 1.15rem; }

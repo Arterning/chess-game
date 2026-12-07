@@ -11,14 +11,21 @@ type Request struct {
 	History []string `json:"history"`
 	Move    string   `json:"move"`
 }
+type Evaluation struct {
+	Depth int    `json:"depth"`
+	Kind  string `json:"kind"`
+	Score int    `json:"score"`
+}
+
 type Result struct {
-	History   []string `json:"history"`
-	Board     string   `json:"board"`
-	Legal     []string `json:"legal"`
-	Status    string   `json:"status"`
-	Check     bool     `json:"check"`
-	Lines     []Line   `json:"lines,omitempty"`
-	Candidate *Line    `json:"candidate,omitempty"`
+	Evaluation *Evaluation `json:"evaluation,omitempty"`
+	History    []string    `json:"history"`
+	Board      string      `json:"board"`
+	Legal      []string    `json:"legal"`
+	Status     string      `json:"status"`
+	Check      bool        `json:"check"`
+	Lines      []Line      `json:"lines,omitempty"`
+	Candidate  *Line       `json:"candidate,omitempty"`
 }
 type Step struct {
 	Move    string `json:"move"`
@@ -72,12 +79,12 @@ func Run(ctx context.Context, input Request) (Result, int, error) {
 	switch input.Action {
 	case "state", "undo":
 		return result, 200, nil
-	case "play", "hint", "compare", "reply":
+	case "play", "hint", "compare", "reply", "evaluate":
 	default:
 		return Result{}, 400, fmt.Errorf("未知的练习操作")
 	}
 	blackTurn := len(history)%2 != 0
-	if blackTurn != (input.Action == "reply") || result.Status != "playing" {
+	if result.Status != "playing" || (input.Action != "evaluate" && blackTurn != (input.Action == "reply")) {
 		return Result{}, 400, fmt.Errorf("当前局面无法进行此操作")
 	}
 	if (input.Action == "play" || input.Action == "compare") && !slices.Contains(result.Legal, input.Move) {
@@ -96,6 +103,22 @@ func Run(ctx context.Context, input Request) (Result, int, error) {
 		}
 	}
 	err = withEngine(ctx, func(e engine) error {
+		if input.Action == "evaluate" {
+			_, lines, err := e.search(history, 9, 1, "")
+			if err != nil {
+				return err
+			}
+			if len(lines) == 0 {
+				return fmt.Errorf("Pikafish 没有返回局面评分")
+			}
+			line := lines[0]
+			score := line.Score
+			if blackTurn {
+				score = -score
+			}
+			result.Evaluation = &Evaluation{Depth: line.Depth, Kind: line.Kind, Score: score}
+			return nil
+		}
 		if input.Action == "play" || input.Action == "reply" {
 			best, _, err := e.search(history, 9, 1, "")
 			if err != nil {

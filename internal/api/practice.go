@@ -7,12 +7,22 @@ import (
 
 func registerPractice(mux *http.ServeMux) {
 	slot := make(chan struct{}, 1)
+	evaluationSlot := make(chan struct{}, 1)
 	mux.HandleFunc("POST /api/practice", func(w http.ResponseWriter, r *http.Request) {
 		var input practice.Request
 		if !decodeJSON(w, r, &input) {
 			return
 		}
-		if input.Action != "state" && input.Action != "undo" {
+		switch input.Action {
+		case "state", "undo":
+		case "evaluate":
+			select {
+			case evaluationSlot <- struct{}{}:
+				defer func() { <-evaluationSlot }()
+			case <-r.Context().Done():
+				return
+			}
+		default:
 			select {
 			case slot <- struct{}{}:
 				defer func() { <-slot }()

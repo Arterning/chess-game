@@ -4,9 +4,10 @@ import { api } from "@/lib/api"
 import "./practice.css"
 
 type Step = { move: string; piece: string; capture?: string; check: boolean }
-type Line = { depth: number; kind: "cp" | "mate"; score: number; steps: Step[] }
-type Position = { board: string; history: string[]; legal: string[]; status: string; check: boolean; lines?: Line[]; candidate?: Line }
-type Action = "state" | "play" | "hint" | "compare" | "undo" | "reply"
+type Evaluation = { depth: number; kind: "cp" | "mate"; score: number }
+type Line = Evaluation & { steps: Step[] }
+type Position = { board: string; history: string[]; legal: string[]; status: string; check: boolean; lines?: Line[]; candidate?: Line; evaluation?: Evaluation }
+type Action = "state" | "play" | "hint" | "compare" | "undo" | "reply" | "evaluate"
 const names: Record<string, string> = { K: "帅", A: "仕", B: "相", N: "马", R: "车", C: "炮", P: "兵", k: "将", a: "士", b: "象", n: "马", r: "车", c: "炮", p: "卒" }
 const files = "abcdefghi"
 const square = (i: number) => files[i % 9] + (9 - Math.floor(i / 9))
@@ -125,6 +126,8 @@ export function HomePage() {
             <Button variant={analyzingMove ? "default" : "outline"} aria-pressed={analyzingMove} disabled={!playable || !!pending || !!preview} onClick={() => setAnalyzingMove(!analyzingMove)}>{analyzingMove ? "取消分析" : "分析这步"}</Button>
             <Button variant="outline" disabled={!game?.history.length || !!pending} onClick={() => void act("undo")}>悔棋</Button>
           </div>
+          <PositionEvaluation key={game?.history.join(" ") + ":" + game?.status}
+            historyKey={game?.history.join(" ") ?? ""} status={game?.status} previewing={!!preview} />
           {(pending === "hint" || pending === "compare") && <p role="status">Pikafish 正在分析…</p>}
           {error && <p className="practice-error" role="alert">{error}</p>}
           {game?.lines?.length ? (
@@ -138,13 +141,45 @@ export function HomePage() {
               {game.lines.map((line, i) => <Variation key={i} line={line} title={i ? "备选 " + i : "推荐走法"} onPreview={setPreview} />)}
             </section>
           ) : null}
-          <section className="practice-history">
-            <h3>走子记录</h3>
-            {game?.history.length ? <ol>{game.history.map((move, i) => <li key={i}>{i + 1}. {i % 2 ? "黑" : "红"} {notation(move)}</li>)}</ol> : <p>开局后在这里查看走法。</p>}
-          </section>
+
         </aside>
       </div>
     </main>
+  )
+}
+
+function PositionEvaluation({ historyKey, status, previewing }: { historyKey: string; status?: string; previewing: boolean }) {
+  const [evaluation, setEvaluation] = useState<Evaluation>()
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    if (status !== "playing") return
+    const controller = new AbortController()
+    request("evaluate", historyKey ? historyKey.split(" ") : [], "", controller.signal)
+      .then((result) => { if (!controller.signal.aborted) setEvaluation(result.evaluation) })
+      .catch(() => { if (!controller.signal.aborted) setFailed(true) })
+    return () => controller.abort()
+  }, [historyKey, status])
+
+  let summary = "等待棋局"
+  if (status === "red-win") summary = "红方胜"
+  else if (status === "black-win") summary = "黑方胜"
+  else if (status === "engine-ended") summary = "引擎结束对局"
+  else if (failed) summary = "暂时无法获取估分"
+  else if (evaluation) {
+    const side = evaluation.score > 0 ? "红方" : "黑方"
+    summary = evaluation.kind === "mate" ? side + "有杀" :
+      Math.abs(evaluation.score) < 25 ? "局势接近均势" : side + "占优"
+  } else if (status === "playing") summary = "Pikafish 正在评估…"
+
+  return (
+    <section className="position-evaluation" aria-live="polite">
+      <h3>{previewing ? "实战态势" : "当前态势"}</h3>
+      <strong>{summary}</strong>
+      {evaluation && <p>{evaluation.kind === "mate"
+        ? "杀棋距离 " + Math.abs(evaluation.score) + " 步"
+        : "红方估分 " + (evaluation.score > 0 ? "+" : "") + evaluation.score} · 深度 {evaluation.depth}</p>}
+    </section>
   )
 }
 
