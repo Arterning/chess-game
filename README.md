@@ -20,6 +20,12 @@ $env:PIKAFISH_PATH = 'C:\path\to\pikafish.exe'
 
 对弈棋谱保存在 Go 后端的 SQLite 数据库中。进行中的棋局可以从「对弈记录」继续；结束后可以逐着回放。悔棋前的走法也会作为单独的棋谱保留，投降会结束当前对弈并保留记录。
 
+## 真人对弈房间
+
+从「房间」创建一局，创建者执红。另一位玩家通过房间号或邀请链接加入并执黑。双方准备后自动开局。当前标签页刷新会恢复席位和棋局，对局结束后可在房间或「对弈记录」打开棋谱。
+
+两位玩家需要访问同一个应用地址。开发时使用两台局域网设备，可以让 Go 仍监听默认的本地地址，再在 `web` 目录运行 `pnpm dev -- --host 0.0.0.0`。两台设备用主机的局域网 IP 和 Vite 端口访问，再分享页面生成的邀请链接。同机测试可用两个独立标签页或两个浏览器窗口。
+
 ## 项目结构
 
 Go Quick is a small starter for applications that share one Go HTTP API and React frontend across two runtimes:

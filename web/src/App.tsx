@@ -4,6 +4,7 @@ import { Home, Moon, Settings2, Sun, Zap } from "lucide-react"
 import { useTheme } from "@/components/theme-provider"
 import { HomePage } from "@/pages/home-page"
 import { MatchPage, MatchesPage } from "@/pages/matches-page"
+import { RoomPage, RoomsPage } from "@/pages/rooms-page"
 import { SettingsPage } from "@/pages/settings-page"
 
 export default function App() {
@@ -13,6 +14,8 @@ export default function App() {
         <Route index element={<HomePage />} />
         <Route path="matches" element={<MatchesPage />} />
         <Route path="matches/:id" element={<MatchPage />} />
+        <Route path="rooms" element={<RoomsPage />} />
+        <Route path="rooms/:code" element={<RoomPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
@@ -35,6 +38,7 @@ function AppShell() {
           <nav className="flex h-full items-center gap-1">
             <NavItem to="/" icon={<Home size={15} />} label="练习" end />
             <NavItem to="/matches" label="对弈" />
+            <NavItem to="/rooms" label="房间" />
             <NavItem to="/settings" icon={<Settings2 size={15} />} label="设置" />
           </nav>
           <button
@@ -56,7 +60,7 @@ function AppShell() {
 function NavItem({ to, icon, label, end = false }: { to: string; icon?: ReactNode; label: string; end?: boolean }) {
   return (
     <NavLink to={to} end={end} className={({ isActive }) => `flex items-center gap-2 rounded-xl px-2 py-2 text-sm sm:px-3 transition ${isActive ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground hover:bg-accent/60 hover:text-foreground"}`}>
-      {icon}{label}
+      {icon && <span className="hidden sm:inline-flex">{icon}</span>}{label}
     </NavLink>
   )
 }

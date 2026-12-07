@@ -5,7 +5,7 @@ export type Difficulty = keyof typeof difficultyLabels
 
 export type MatchSummary = {
   id: number
-  difficulty: Difficulty
+  difficulty: Difficulty | "human"
   status: string
   plyCount: number
   version: number
@@ -20,6 +20,7 @@ export const matchStatus = (status: string) => {
   switch (status) {
     case "playing": return "进行中"
     case "resigned": return "红方投降"
+    case "black-resigned": return "黑方投降"
     case "red-win": return "红方胜"
     case "black-win": return "黑方胜"
     default: return "对弈结束"

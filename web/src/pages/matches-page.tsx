@@ -66,11 +66,11 @@ export function MatchesPage() {
             {matches?.map((match) => (
               <li key={match.id}>
                 <div>
-                  <strong>{difficultyLabels[match.difficulty]} · {matchStatus(match.status)}</strong>
+                  <strong>{match.difficulty === "human" ? "真人" : difficultyLabels[match.difficulty]} · {matchStatus(match.status)}</strong>
                   <p>{new Date(match.createdAt).toLocaleString("zh-CN")} · {match.plyCount} 着</p>
                 </div>
-                <Link to={"/matches/" + match.id + (match.status === "playing" ? "" : "?replay=1")} className="match-link">
-                  {match.status === "playing" ? "进入对弈" : "查看棋谱"}
+                <Link to={"/matches/" + match.id + (match.status === "playing" && match.difficulty !== "human" ? "" : "?replay=1")} className="match-link">
+                  {match.status === "playing" && match.difficulty !== "human" ? "进入对弈" : "查看棋谱"}
                 </Link>
               </li>
             ))}

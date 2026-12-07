@@ -25,7 +25,7 @@ func Open() (*gorm.DB, string, error) {
 	if err != nil {
 		return nil, "", fmt.Errorf("open SQLite database: %w", err)
 	}
-	if err := db.AutoMigrate(&model.AppSetting{}, &model.Match{}); err != nil {
+	if err := db.AutoMigrate(&model.AppSetting{}, &model.Match{}, &model.Room{}); err != nil {
 		sqlDB, _ := db.DB()
 		if sqlDB != nil {
 			_ = sqlDB.Close()

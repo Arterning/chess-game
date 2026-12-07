@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react"
+import { useEffect, useRef, useState } from "react"
+import { BoardGrid, MovingPiece, boardPoint, files, indexOf, names, notation, pieceMoveDuration, red, square } from "@/components/xiangqi-board"
 import { Link } from "react-router"
 import { difficultyLabels, loadMatch, loadReplay, matchStatus, updateMatch, type MatchDetail, type MatchReplay } from "@/lib/matches"
 import { Button } from "@/components/ui/button"
@@ -10,15 +11,7 @@ type Evaluation = { depth: number; kind: "cp" | "mate"; score: number }
 type Line = Evaluation & { steps: Step[] }
 type Position = { board: string; history: string[]; legal: string[]; status: string; check: boolean; lines?: Line[]; candidate?: Line; evaluation?: Evaluation }
 type Action = "state" | "play" | "hint" | "compare" | "undo" | "evaluate" | "resign"
-const names: Record<string, string> = { K: "帅", A: "仕", B: "相", N: "马", R: "车", C: "炮", P: "兵", k: "将", a: "士", b: "象", n: "马", r: "车", c: "炮", p: "卒" }
-const files = "abcdefghi"
-const square = (i: number) => files[i % 9] + (9 - Math.floor(i / 9))
-const indexOf = (s: string) => (9 - Number(s[1])) * 9 + files.indexOf(s[0])
-const red = (p: string) => p !== "." && p === p.toUpperCase()
-const pieceMoveDuration = 680
 const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms))
-const boardPoint = (i: number) => ({ left: (5 + i % 9 * 11.25) + "%", top: (5 + Math.floor(i / 9) * 10) + "%" })
-const notation = (s: string) => s.slice(0, 2) + "–" + s.slice(2)
 const request = (action: Action, history: string[], move = "", signal?: AbortSignal) =>
   api<Position>("/api/practice", { method: "POST", body: JSON.stringify({ action, history, move }), signal })
 
@@ -176,20 +169,21 @@ export function HomePage({ matchId, startInReplay = false }: { matchId?: string;
     board[from] = "."
   }
   const blackTurn = (game?.history.length ?? 0) % 2 !== 0
-  const playable = game?.status === "playing" && !blackTurn && !archive && !loadingReplay
+  const humanRecord = match?.difficulty === "human"
+  const playable = !humanRecord && game?.status === "playing" && !blackTurn && !archive && !loadingReplay
   const last = archive ? archive.moves[archive.index - 1] : preview ? preview.line.steps[preview.count - 1]?.move : playerMove || game?.history.at(-1)
   const hint = playerMove || archive ? undefined : game?.lines?.[0]?.steps[0]?.move
   const playerDestination = playerEffect?.move.slice(2)
   const showPlayerEffect = !archive && !preview && playerEffect && playerDestination && board[indexOf(playerDestination)] === playerEffect.piece
   const robotSquare = !archive && !preview && robotMove ? (playerMove ? robotMove.move.slice(0, 2) : robotMove.move.slice(2)) : ""
   const status = !game ? "等待棋盘" : pending === "play" ? "Pikafish 正在应棋" :
-    game.status === "resigned" ? "红方投降 · 黑方胜" : game.status === "red-win" ? "红方胜" : game.status === "black-win" ? "黑方胜" :
+    game.status === "black-resigned" ? "黑方投降 · 红方胜" : game.status === "resigned" ? "红方投降 · 黑方胜" : game.status === "red-win" ? "红方胜" : game.status === "black-win" ? "黑方胜" :
     game.status === "engine-ended" ? "引擎结束对局" : (blackTurn ? "黑方走棋" : "红方走棋") + (game.check ? " · 被将军" : "")
 
   return (
     <main className="practice">
       <header className="practice-heading">
-        <div><h1>{matchId ? "象棋对弈" : "象棋练习"}</h1><p>你执红，Pikafish 执黑。{match && " 难度 · " + difficultyLabels[match.difficulty]}</p></div>
+        <div><h1>{matchId ? "象棋对弈" : "象棋练习"}</h1><p>{match?.difficulty === "human" ? "真人对弈棋谱" : <>你执红，Pikafish 执黑。{match && " 难度 · " + difficultyLabels[match.difficulty]}</>}</p></div>
         {matchId ? <Link to="/matches" className="match-link">对弈列表</Link> :
           <Button variant="outline" disabled={!!pending} onClick={() => void act("state", [])}>{game ? "重新开局" : "加载棋盘"}</Button>}
       </header>
@@ -200,12 +194,7 @@ export function HomePage({ matchId, startInReplay = false }: { matchId?: string;
             {preview && <Button size="sm" variant="outline" onClick={() => setPreview(undefined)}>退出回放</Button>}
           </div>
           <div className="xiangqi-board">
-            <div className="xiangqi-grid" aria-hidden="true">
-              {Array.from({ length: 10 }, (_, i) => <i key={i} className="rank-line" style={{ top: (i / 9 * 100) + "%" }} />)}
-              {Array.from({ length: 9 }, (_, i) => <i key={i} className={"file-line" + (i === 0 || i === 8 ? " full-file" : "")} style={{ left: (i / 8 * 100) + "%" }} />)}
-              <i className="palace palace-top" /><i className="palace palace-bottom" />
-              <div className="river"><span>楚 河</span><span>汉 界</span></div>
-            </div>
+            <BoardGrid />
             {!preview && hint && <HintArrow move={hint} destinationOccupied={board[indexOf(hint.slice(2))] !== "."} />}
             {board.map((piece, i) => {
               const coord = square(i)
@@ -236,7 +225,7 @@ export function HomePage({ matchId, startInReplay = false }: { matchId?: string;
         </section>
         <aside className="practice-panel">
           <h2>练习助手</h2>
-          {!archive && game?.status === "playing" && <p>{analyzingMove ? "选棋子和落点，查看这步的分析。" : "先选红方棋子，再点落点走棋。"}</p>}
+          {!archive && !humanRecord && game?.status === "playing" && <p>{analyzingMove ? "选棋子和落点，查看这步的分析。" : "先选红方棋子，再点落点走棋。"}</p>}
           {archive ? (
             <section className="match-replay">
               <h3>棋谱回放</h3>
@@ -252,11 +241,11 @@ export function HomePage({ matchId, startInReplay = false }: { matchId?: string;
               <div className="practice-actions">
                 <Button variant="outline" disabled={loadingReplay || archive.index === 0} onClick={() => setArchive({ ...archive, index: archive.index - 1 })}>上一着</Button>
                 <Button variant="outline" disabled={loadingReplay || archive.index === archive.moves.length} onClick={() => setArchive({ ...archive, index: archive.index + 1 })}>下一着</Button>
-                <Button variant="outline" disabled={loadingReplay} onClick={() => setArchive(undefined)}>退出棋谱</Button>
+                {match?.difficulty === "human" ? <Link to="/matches" className="match-link">退出棋谱</Link> : <Button variant="outline" disabled={loadingReplay} onClick={() => setArchive(undefined)}>退出棋谱</Button>}
               </div>
               <p>{archive.index ? (archive.index % 2 ? "红方 " : "黑方 ") + notation(archive.moves[archive.index - 1]) : "初始局面"}</p>
             </section>
-          ) : <div className="practice-actions">
+          ) : humanRecord ? <Button variant="outline" disabled={!!pending || loadingReplay} onClick={() => void openReplay()}>棋谱回放</Button> : <div className="practice-actions">
             <Button variant="outline" disabled={!playable || !!pending || !!preview} onClick={() => void act("hint")}>提示</Button>
             <Button variant={analyzingMove ? "default" : "outline"} aria-pressed={analyzingMove} disabled={!playable || !!pending || !!preview} onClick={() => setAnalyzingMove(!analyzingMove)}>{analyzingMove ? "取消分析" : "分析这步"}</Button>
             <Button variant="outline" disabled={!game?.history.length || !!pending || game.status === "resigned" || loadingReplay} onClick={() => void act("undo")}>悔棋</Button>
@@ -264,7 +253,7 @@ export function HomePage({ matchId, startInReplay = false }: { matchId?: string;
             {match && game?.status === "playing" && <Button variant="destructive" disabled={!!pending || loadingReplay}
               onClick={() => { if (window.confirm("确认投降？本局棋谱会保留。")) void act("resign") }}>投降</Button>}
           </div>}
-          {!archive && <PositionEvaluation key={game?.history.join(" ") + ":" + game?.status}
+          {!archive && !humanRecord && <PositionEvaluation key={game?.history.join(" ") + ":" + game?.status}
             historyKey={game?.history.join(" ") ?? ""} status={game?.status} previewing={!!preview} />}
           {(pending === "hint" || pending === "compare") && <p role="status">Pikafish 正在分析…</p>}
           {error && <p className="practice-error" role="alert">{error}</p>}
@@ -286,24 +275,6 @@ export function HomePage({ matchId, startInReplay = false }: { matchId?: string;
         </aside>
       </div>
     </main>
-  )
-}
-
-function MovingPiece({ move, piece, moving }: { move: string; piece: string; moving: boolean }) {
-  const from = boardPoint(indexOf(move.slice(0, 2)))
-  const to = boardPoint(indexOf(move.slice(2)))
-  const style = {
-    ...to,
-    "--move-from-x": from.left,
-    "--move-from-y": from.top,
-    "--move-duration": pieceMoveDuration + "ms",
-  } as CSSProperties
-  return (
-    <span className="board-point animated-piece" data-side={red(piece) ? "red" : "black"} data-moving={moving} style={style} aria-hidden="true">
-      <span className="piece-glow" />
-      <span className={"xiangqi-piece" + (red(piece) ? " red-piece" : "")}>{names[piece]}</span>
-      <span className="piece-orbit" />
-    </span>
   )
 }
 

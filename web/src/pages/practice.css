@@ -139,3 +139,19 @@
 .match-replay select { border: 1px solid var(--border); border-radius: .5rem; padding: .35rem; color: var(--foreground); background: var(--background); }
 .match-replay input[type="range"] { display: block; width: 100%; margin-top: .75rem; }
 @media (max-width: 760px) { .match-layout { grid-template-columns: 1fr; } }
+.room-join, .room-share { display: grid; gap: .65rem; }
+.room-join button, .room-share button { justify-self: start; }
+.room-join input, .room-share input {
+  min-width: 0;
+  padding: .5rem .65rem;
+  border: 1px solid var(--border);
+  border-radius: .5rem;
+  background: var(--background);
+}
+.room-join label, .room-share label { color: var(--muted-foreground); }
+.room-seats { margin: .75rem 0; }
+.room-seats div { display: flex; justify-content: space-between; padding: .4rem 0; }
+.room-seats dd { color: var(--muted-foreground); }
+.room-share { margin-top: 1rem; }
+.room-replay-link { display: inline-block; margin-top: .75rem; }
+.room-seats + button, .practice-panel p + button { margin-top: .4rem; }

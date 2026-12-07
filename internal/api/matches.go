@@ -75,7 +75,7 @@ func registerMatches(mux *http.ServeMux, db *gorm.DB) {
 	playSlot := make(chan struct{}, 1)
 	mux.HandleFunc("GET /api/matches", func(w http.ResponseWriter, r *http.Request) {
 		var rows []model.Match
-		err := db.WithContext(r.Context()).Select("id", "difficulty", "status", "ply_count", "version", "created_at").Order("id DESC").Find(&rows).Error
+		err := db.WithContext(r.Context()).Select("id", "difficulty", "status", "ply_count", "version", "created_at").Where("status <> ?", "waiting").Order("id DESC").Find(&rows).Error
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "读取对弈列表失败")
 			return
@@ -164,6 +164,10 @@ func registerMatches(mux *http.ServeMux, db *gorm.DB) {
 		}
 		game, ok := loadMatch(w, r, db)
 		if !ok {
+			return
+		}
+		if game.Difficulty == "human" {
+			writeError(w, http.StatusForbidden, "真人对弈须在房间中操作")
 			return
 		}
 		if input.Version != game.Version {
