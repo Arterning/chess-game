@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Link, useLocation, useNavigate, useParams } from "react-router"
+import { ApiError } from "@/lib/api"
 import { Button } from "@/components/ui/button"
 import { BoardGrid, MovingPiece, boardPoint, files, indexOf, names, pieceMoveDuration, red, square } from "@/components/xiangqi-board"
 import { actInRoom, createRoom, joinRoom, lastRoom, loadRoom, rememberSeat, rememberedSeat, validRoomCode, type Room, type Seat } from "@/lib/rooms"
@@ -65,6 +66,7 @@ function RoomView({ code, initialToken }: { code: string; initialToken: string }
   const [token, setToken] = useState(() => initialToken || rememberedSeat(code))
   const [room, setRoom] = useState<Room>()
   const latest = useRef<Room>(undefined)
+  const submitting = useRef(false)
   const timer = useRef<number>(undefined)
   const linkRef = useRef<HTMLInputElement>(null)
   const [selected, setSelected] = useState("")
@@ -121,14 +123,43 @@ function RoomView({ code, initialToken }: { code: string; initialToken: string }
   }, [code, token, receive])
 
   async function act(action: Parameters<typeof actInRoom>[2]) {
+    const before = latest.current
+    if (!before || submitting.current) return
+    if (action.action !== "ready" && action.version !== before.version) {
+      setSelected("")
+      return
+    }
+
+    submitting.current = true
     setBusy(true)
     setError("")
     try {
       receive(await actInRoom(code, token, action))
       setConnectionError("")
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "房间操作失败")
+      if (cause instanceof ApiError && cause.status === 409) {
+        try {
+          receive(await loadRoom(code, token))
+          const current = latest.current ?? before
+          setConnectionError("")
+          setSelected("")
+          if (action.action === "play" && current.position.history[before.position.history.length] === action.move) return
+          const samePosition = current.position.history.join(" ") === before.position.history.join(" ")
+          if (action.action === "play" && samePosition && current.version !== action.version &&
+            current.position.status === "playing" && current.position.legal.includes(action.move)) {
+            receive(await actInRoom(code, token, { ...action, version: current.version }))
+            return
+          }
+          if (action.action === "ready" && current.position.status !== "waiting") return
+          setError("已同步最新棋局。" + (current.position.legal.length ? " 请重新选子走棋。" : ""))
+        } catch (syncError) {
+          setError(syncError instanceof Error ? syncError.message : "棋局同步失败，请重试")
+        }
+      } else {
+        setError(cause instanceof Error ? cause.message : "房间操作失败")
+      }
     } finally {
+      submitting.current = false
       setBusy(false)
     }
   }
@@ -163,7 +194,7 @@ function RoomView({ code, initialToken }: { code: string; initialToken: string }
   const playing = position?.status === "playing"
   const flipped = room?.side === "black"
   const ownTurn = !!room && ((room.position.history.length % 2 === 0) === !flipped)
-  const interactive = playing && ownTurn && !busy && !animating && !connectionError
+  const interactive = playing && ownTurn && !!position.legal.length && !busy && !animating && !connectionError
   const ready = flipped ? room?.blackReady : room?.redReady
   const last = position?.history.at(-1)
   const invalidCode = !validRoomCode(code)

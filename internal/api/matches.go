@@ -241,6 +241,8 @@ func saveMatch(r *http.Request, db *gorm.DB, game *model.Match, moves []string, 
 	if result.RowsAffected != 1 {
 		return errMatchChanged
 	}
+	game.MovesJSON = string(historyJSON)
+	game.BranchesJSON = string(branchesJSON)
 	game.PlyCount = len(moves)
 	game.Version++
 	return nil

@@ -14,6 +14,16 @@ export type AppSetting = {
   updatedAt: string
 }
 
+export class ApiError extends Error {
+  readonly status: number
+
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+    this.name = "ApiError"
+  }
+}
+
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${apiBase}${path}`, {
     ...init,
@@ -21,7 +31,7 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   })
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as { error?: string }
-    throw new Error(body.error || `HTTP ${response.status}`)
+    throw new ApiError(response.status, body.error || `HTTP ${response.status}`)
   }
   if (response.status === 204) return undefined as T
   return (await response.json()) as T
