@@ -26,8 +26,12 @@ func TestInitialMoveCounts(t *testing.T) {
 
 func TestUndoAndIllegalPlayerMove(t *testing.T) {
 	result, _, err := Run(context.Background(), Request{Action: "undo", History: []string{"b2e2", "b7e7"}})
-	if err != nil || len(result.History) != 0 || result.Board != initialBoard().cells() {
+	if err != nil || len(result.History) != 1 || result.History[0] != "b2e2" || result.Board == initialBoard().cells() {
 		t.Fatalf("undo: %+v, %v", result, err)
+	}
+	initial, _, err := Run(context.Background(), Request{Action: "undo", History: result.History})
+	if err != nil || len(initial.History) != 0 || initial.Board != initialBoard().cells() {
+		t.Fatalf("second undo: %+v, %v", initial, err)
 	}
 	_, status, err := Run(context.Background(), Request{Action: "play", Move: "b0b2"})
 	if status != 400 || err == nil {

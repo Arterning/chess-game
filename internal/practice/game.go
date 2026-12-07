@@ -65,21 +65,22 @@ func Run(ctx context.Context, input Request) (Result, int, error) {
 		return Result{}, 400, err
 	}
 	if input.Action == "undo" && len(history) > 0 {
-		history = history[:(len(history)-1)/2*2]
+		history = history[:len(history)-1]
 		b, _ = replay(history)
 	}
 	result := state(history, b)
 	switch input.Action {
 	case "state", "undo":
 		return result, 200, nil
-	case "play", "hint", "compare":
+	case "play", "hint", "compare", "reply":
 	default:
 		return Result{}, 400, fmt.Errorf("未知的练习操作")
 	}
-	if len(history)%2 != 0 || result.Status != "playing" {
+	blackTurn := len(history)%2 != 0
+	if blackTurn != (input.Action == "reply") || result.Status != "playing" {
 		return Result{}, 400, fmt.Errorf("当前局面无法进行此操作")
 	}
-	if input.Action != "hint" && !slices.Contains(result.Legal, input.Move) {
+	if (input.Action == "play" || input.Action == "compare") && !slices.Contains(result.Legal, input.Move) {
 		return Result{}, 400, fmt.Errorf("请选择合法的红方走法")
 	}
 	if input.Action == "play" {
@@ -95,7 +96,7 @@ func Run(ctx context.Context, input Request) (Result, int, error) {
 		}
 	}
 	err = withEngine(ctx, func(e engine) error {
-		if input.Action == "play" {
+		if input.Action == "play" || input.Action == "reply" {
 			best, _, err := e.search(history, 9, 1, "")
 			if err != nil {
 				return err

@@ -6,7 +6,7 @@ import "./practice.css"
 type Step = { move: string; piece: string; capture?: string; check: boolean }
 type Line = { depth: number; kind: "cp" | "mate"; score: number; steps: Step[] }
 type Position = { board: string; history: string[]; legal: string[]; status: string; check: boolean; lines?: Line[]; candidate?: Line }
-type Action = "state" | "play" | "hint" | "compare" | "undo"
+type Action = "state" | "play" | "hint" | "compare" | "undo" | "reply"
 const names: Record<string, string> = { K: "帅", A: "仕", B: "相", N: "马", R: "车", C: "炮", P: "兵", k: "将", a: "士", b: "象", n: "马", r: "车", c: "炮", p: "卒" }
 const files = "abcdefghi"
 const square = (i: number) => files[i % 9] + (9 - Math.floor(i / 9))
@@ -64,12 +64,13 @@ export function HomePage() {
     board[indexOf(step.move.slice(2))] = board[from]
     board[from] = "."
   }
-  const playable = game?.status === "playing"
+  const blackTurn = (game?.history.length ?? 0) % 2 !== 0
+  const playable = game?.status === "playing" && !blackTurn
   const last = preview ? preview.line.steps[preview.count - 1]?.move : game?.history.at(-1)
   const hint = game?.lines?.[0]?.steps[0]?.move
-  const status = !game ? "等待棋盘" : pending === "play" ? "Pikafish 正在应棋" :
+  const status = !game ? "等待棋盘" : pending === "play" || pending === "reply" ? "Pikafish 正在应棋" :
     game.status === "red-win" ? "红方胜" : game.status === "black-win" ? "黑方胜" :
-    game.status === "engine-ended" ? "引擎结束对局" : game.check ? "红方走棋 · 被将军" : "红方走棋"
+    game.status === "engine-ended" ? "引擎结束对局" : (blackTurn ? "黑方走棋" : "红方走棋") + (game.check ? " · 被将军" : "")
 
   return (
     <main className="practice">
@@ -117,8 +118,9 @@ export function HomePage() {
         </section>
         <aside className="practice-panel">
           <h2>练习助手</h2>
-          <p>{analyzingMove ? "选棋子和落点，查看这步的分析。" : "先选红方棋子，再点落点走棋。"}</p>
+          <p>{blackTurn ? "轮到 Pikafish 应棋。" : analyzingMove ? "选棋子和落点，查看这步的分析。" : "先选红方棋子，再点落点走棋。"}</p>
           <div className="practice-actions">
+            {blackTurn && game?.status === "playing" && <Button disabled={!!pending} onClick={() => void act("reply")}>让 Pikafish 应棋</Button>}
             <Button variant="outline" disabled={!playable || !!pending || !!preview} onClick={() => void act("hint")}>提示</Button>
             <Button variant={analyzingMove ? "default" : "outline"} aria-pressed={analyzingMove} disabled={!playable || !!pending || !!preview} onClick={() => setAnalyzingMove(!analyzingMove)}>{analyzingMove ? "取消分析" : "分析这步"}</Button>
             <Button variant="outline" disabled={!game?.history.length || !!pending} onClick={() => void act("undo")}>悔棋</Button>
