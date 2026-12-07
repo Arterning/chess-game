@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { api } from "@/lib/api"
 import "./practice.css"
@@ -27,6 +27,7 @@ function compare(best: Line, other: Line) {
 }
 
 export function HomePage() {
+  const boardRef = useRef<HTMLElement>(null)
   const [game, setGame] = useState<Position>()
   const [selected, setSelected] = useState("")
   const [analyzingMove, setAnalyzingMove] = useState(false)
@@ -59,6 +60,14 @@ export function HomePage() {
     }
   }
 
+  function continuePlaying() {
+    setPreview(undefined)
+    setAnalyzingMove(false)
+    setSelected("")
+    setGame((position) => position ? { ...position, lines: undefined, candidate: undefined } : position)
+    boardRef.current?.focus()
+  }
+
   const board = game?.board.split("") ?? []
   for (const step of preview?.line.steps.slice(0, preview.count) ?? []) {
     const from = indexOf(step.move.slice(0, 2))
@@ -80,10 +89,10 @@ export function HomePage() {
         <Button variant="outline" disabled={!!pending} onClick={() => void act("state", [])}>{game ? "重新开局" : "加载棋盘"}</Button>
       </header>
       <div className="practice-layout">
-        <section aria-label="象棋棋盘">
+        <section ref={boardRef} tabIndex={-1} aria-label="象棋棋盘">
           <div className="practice-status" aria-live="polite">
             <strong>{preview ? "分析回放 · 第 " + preview.count + " 着" : status}</strong>
-            {preview && <Button size="sm" variant="outline" onClick={() => setPreview(undefined)}>回到实战</Button>}
+            {preview && <Button size="sm" variant="outline" onClick={() => setPreview(undefined)}>退出回放</Button>}
           </div>
           <div className="xiangqi-board">
             <div className="xiangqi-grid" aria-hidden="true">
@@ -131,7 +140,10 @@ export function HomePage() {
           {error && <p className="practice-error" role="alert">{error}</p>}
           {game?.lines?.length ? (
             <section className="analysis-lines">
-              <h3>引擎分析</h3>
+              <div className="analysis-heading">
+                <h3>引擎分析</h3>
+                <Button type="button" size="sm" disabled={!!pending} onClick={continuePlaying}>继续下棋</Button>
+              </div>
               <p>深度 {game.lines[0].depth} · 红方视角</p>
               {game.candidate && <>
                 <p>{compare(game.lines[0], game.candidate)}</p>
