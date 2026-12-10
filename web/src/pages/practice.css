@@ -163,3 +163,7 @@
 .room-share { margin-top: 1rem; }
 .room-replay-link { display: inline-block; margin-top: .75rem; }
 .room-seats + button, .practice-panel p + button { margin-top: .4rem; }
+.practice-scores { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; margin-top: .65rem; }
+.practice-scores > div { padding: .55rem .7rem; border: 1px solid var(--border); border-radius: .6rem; }
+.practice-scores dt { color: var(--muted-foreground); font-size: .875rem; }
+.practice-scores dd { font-weight: 650; font-variant-numeric: tabular-nums; }

@@ -45,11 +45,11 @@ func state(history []string, b board) Result {
 	}
 	return result
 }
-func annotate(b board, line Line) Line {
+func annotate(b board, line Line, redTurn bool) Line {
 	line.Steps = []Step{}
 	for i, move := range line.Moves {
 		from, to, ok := squares(move)
-		if !ok || !b.legal(from, to, i%2 == 0) {
+		if !ok || !b.legal(from, to, (i%2 == 0) == redTurn) {
 			break
 		}
 		step := Step{Move: move, Piece: string(b[from])}
@@ -57,7 +57,7 @@ func annotate(b board, line Line) Line {
 			step.Capture = string(b[to])
 		}
 		b = b.after(from, to)
-		step.Check = b.inCheck(i%2 != 0)
+		step.Check = b.inCheck((i%2 != 0) == redTurn)
 		line.Steps = append(line.Steps, step)
 	}
 	return line
@@ -75,9 +75,16 @@ func RunWithDifficulty(ctx context.Context, input Request, difficulty string) (R
 	if err != nil {
 		return Result{}, 400, err
 	}
-	if input.Action == "undo" && len(history) > 0 {
+	if input.Action == "local-play" {
+		position, err := PlayHuman(history, input.Move)
+		if err != nil {
+			return Result{}, 400, err
+		}
+		return position, 200, nil
+	}
+	if (input.Action == "undo" || input.Action == "local-undo") && len(history) > 0 {
 		lastPlayerMove := len(history) - 1
-		if lastPlayerMove%2 != 0 {
+		if input.Action == "undo" && lastPlayerMove%2 != 0 {
 			lastPlayerMove--
 		}
 		history = history[:lastPlayerMove]
@@ -85,18 +92,18 @@ func RunWithDifficulty(ctx context.Context, input Request, difficulty string) (R
 	}
 	result := state(history, b)
 	switch input.Action {
-	case "state", "undo":
+	case "state", "undo", "local-undo":
 		return result, 200, nil
-	case "play", "hint", "compare", "evaluate":
+	case "play", "hint", "compare", "evaluate", "reply":
 	default:
 		return Result{}, 400, fmt.Errorf("未知的练习操作")
 	}
 	blackTurn := len(history)%2 != 0
-	if result.Status != "playing" || (input.Action != "evaluate" && blackTurn) {
+	if result.Status != "playing" || (input.Action == "play" && blackTurn) || (input.Action == "reply" && !blackTurn) {
 		return Result{}, 400, fmt.Errorf("当前局面无法进行此操作")
 	}
 	if (input.Action == "play" || input.Action == "compare") && !slices.Contains(result.Legal, input.Move) {
-		return Result{}, 400, fmt.Errorf("请选择合法的红方走法")
+		return Result{}, 400, fmt.Errorf("请选择合法走法")
 	}
 	if input.Action == "play" {
 		if len(history) >= 1000 {
@@ -127,7 +134,7 @@ func RunWithDifficulty(ctx context.Context, input Request, difficulty string) (R
 			result.Evaluation = &Evaluation{Depth: line.Depth, Kind: line.Kind, Score: score}
 			return nil
 		}
-		if input.Action == "play" {
+		if input.Action == "play" || input.Action == "reply" {
 			best, err := matchReply(e, history, difficulty)
 			if err != nil {
 				return err
@@ -152,7 +159,7 @@ func RunWithDifficulty(ctx context.Context, input Request, difficulty string) (R
 			return fmt.Errorf("Pikafish 没有返回分析路线")
 		}
 		for _, line := range lines {
-			result.Lines = append(result.Lines, annotate(b, line))
+			result.Lines = append(result.Lines, annotate(b, line, !blackTurn))
 		}
 		if input.Action != "compare" {
 			return nil
@@ -170,7 +177,7 @@ func RunWithDifficulty(ctx context.Context, input Request, difficulty string) (R
 		if len(candidate) == 0 || candidate[0].Moves[0] != input.Move || candidate[0].Depth != lines[0].Depth {
 			return fmt.Errorf("Pikafish 没有返回同深度的候选分析")
 		}
-		line := annotate(b, candidate[0])
+		line := annotate(b, candidate[0], !blackTurn)
 		result.Candidate = &line
 		return nil
 	})

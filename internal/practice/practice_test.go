@@ -71,7 +71,7 @@ func TestSearchReadsExactRootScore(t *testing.T) {
 	if !strings.Contains(input.String(), "go depth 11 searchmoves b2e2") {
 		t.Fatalf("missing restricted search in %q", input.String())
 	}
-	if steps := annotate(initialBoard(), lines[0]).Steps; len(steps) != 2 || steps[0].Piece != "C" || steps[1].Piece != "c" {
+	if steps := annotate(initialBoard(), lines[0], true).Steps; len(steps) != 2 || steps[0].Piece != "C" || steps[1].Piece != "c" {
 		t.Fatalf("annotated variation: %+v", steps)
 	}
 }

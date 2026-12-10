@@ -14,7 +14,7 @@ func registerPractice(mux *http.ServeMux) {
 			return
 		}
 		switch input.Action {
-		case "state", "undo":
+		case "state", "undo", "local-play", "local-undo":
 		case "evaluate":
 			select {
 			case evaluationSlot <- struct{}{}:
